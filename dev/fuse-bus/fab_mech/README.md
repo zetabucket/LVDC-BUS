@@ -53,6 +53,7 @@ The PCB back copper and the thermal vias are the +12 V bus. The plate is normall
 ## Top cover
 - Printed in clear PETG or polycarbonate so the blue LEDs show through. 1.0 mm deck with its underside 7.8 mm above the board (0.4 mm over the ATM holder tops), 1.0 mm skirt.
 - Ribs on the deck top, 1.0 mm wide at the root x 2.0 mm tall, 5 deg draft: a 16 mm grid both ways, a rim rib 0.3 mm back from every opening and one round the deck edge. They go on top because the underside has no room over the ATM holders. Rib tops sit 10.8 mm above the board; the ATM fuses stand to 16.9.
+- A raised "+" (9 mm arms, 1.8 mm wide, 1.0 mm tall, drafted) sits in the rib pocket beside the J1 +12 V input opening. It stays below the rib tops, so the ribs protect it.
 - Shrink-wrapped: the skirt runs 0.8 mm off the PCB edge, bulging out only into a lobe round each screw boss. It stays at least 6 mm from every plate M5 hole centre, so an M5 socket-head (8.5 head) or a 10 mm washer drops in and a hex key reaches it from above.
 - 5 deg draft (pull +Z) on the skirt inside and out, every deck opening and the bosses. Only the 2.45 mm thread-forming pilots are straight, per the screw maker's spec (use a core pin, or drill them).
 - Openings follow every part body that reaches the deck (ATM fuses, MAXI holders, terminals, the M8 input) with 1.0 mm clearance for fuse-puller jaws. The terminal openings run out through the top and bottom edges to keep the wire entries clear.

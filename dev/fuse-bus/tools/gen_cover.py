@@ -22,6 +22,7 @@ from shapely.ops import unary_union
 
 import arcfit  # true lines and arcs for the STEP (same folder)
 
+J1_XY = None
 DEV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
 OUT = os.path.join(DEV, "fab_mech", "top_cover")
@@ -40,6 +41,9 @@ RIB_W = 1.0           # rib width at its root (= wall: thick enough to print, 5 
 RIB_H = 2.0           # rib height above the deck top
 RIB_PITCH = 16.0      # grid of ribs both ways across the deck
 RIB_RIM = 0.3         # rim ribs stand this far back from each opening's edge
+PLUS_L = 9.0          # embossed "+" beside the J1 +12 V input: arm length
+PLUS_W = 1.8          # arm width at the root
+PLUS_H = 1.0          # raised above the deck top (below the 2.0 mm ribs, so they guard it)
 DRAFT = 5.0           # degrees, on every wall the mould pulls past (pull direction +Z)
 CUT_CLR = 1.0         # opening clearance round each body that reaches the deck (fuse puller jaws)
 EDGE_RUN = 12.0       # openings this close to the top/bottom edge are terminals: run them out
@@ -62,6 +66,8 @@ def board():
     bb = b.GetBoardEdgesBoundingBox()
     w, h = pcbnew.ToMM(bb.GetWidth()) - 0.1, pcbnew.ToMM(bb.GetHeight()) - 0.1
     import gen_plate
+    global J1_XY
+    J1_XY = xy(b.FindFootprintByReference("J1").GetPosition())
     return w, h, gen_plate.cover_screws(w, h)
 
 
@@ -186,6 +192,17 @@ def main():
                 r = r.cut(t)
         rib_solids.append(r)
     body = body.fuse(fuse_all(rib_solids))
+    # embossed "+" marking the +12 V input: in the clear rib pocket nearest J1 that fits it
+    from shapely.ops import polylabel
+    clear = room.difference(ribs.buffer(0.8, join_style=2))
+    fit = [p for p in polys(clear) if p.geom_type == "Polygon" and
+           p.exterior.distance(polylabel(p, 0.05)) >= PLUS_L * 0.7072 + 0.3]
+    spot = min(fit, key=lambda p: p.distance(Point(J1_XY)))
+    px, py = polylabel(spot, 0.05).coords[0]
+    plus = unary_union([box(px - PLUS_L / 2, py - PLUS_W / 2, px + PLUS_L / 2, py + PLUS_W / 2),
+                        box(px - PLUS_W / 2, py - PLUS_L / 2, px + PLUS_W / 2, py + PLUS_L / 2)])
+    body = body.fuse(fuse_all(arcfit.drafted(plus, DECK_Z + DECK_T, PLUS_H, DRAFT)))
+    print(f"+ mark at ({px:.1f}, {py:.1f}), {Point(px, py).distance(Point(J1_XY)):.1f} mm from J1 centre")
     cover = cq.Workplane().add(body.clean())
     for _, x, y in bosses:      # thread-forming pilots stay straight (screw maker's spec)
         cover = cover.cut(cq.Workplane().workplane(offset=PLATE_TOP - 0.01).center(x, y)
@@ -213,6 +230,7 @@ def main():
     for p in [g for g in polys(deck) if g.geom_type == "Polygon"]:      # openings back on top
         for i in p.interiors:
             ax.fill(*i.xy, color="white", ec="k", lw=0.5)
+    ax.fill(*plus.exterior.xy, color="#24557a", lw=0)
     for ref, x, y in bosses:
         ax.add_patch(plt.Circle((x, y), BOSS_OD / 2, fill=False, ec="#c00", lw=0.8))
         ax.add_patch(plt.Circle((x, y), PILOT_D / 2, color="#c00"))
