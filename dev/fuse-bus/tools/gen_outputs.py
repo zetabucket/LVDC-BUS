@@ -1,6 +1,12 @@
-"""Fab outputs: Gerbers + drill, BOM, pick-and-place, PDF/PNG previews.
+"""Fab outputs and previews.
 
-Usage: python3 gen_outputs.py   (after gen_pcb.py and gen_sch.py)
+fab/ holds exactly the three files JLCPCB's order page takes, and nothing else:
+  fuse_bus_gerbers.zip       Gerbers + Excellon drill (+ drill maps)
+  fuse_bus_BOM_JLCPCB.csv    BOM: Comment, Designator, Footprint, LCSC Part #
+  fuse_bus_CPL_JLCPCB.csv    placement: body centres, aux origin, rotations 0-359
+docs/ gets the PNG/PDF previews.
+
+Usage: python3 gen_outputs.py   (after gen_pcb.py)
 """
 import csv
 import os
@@ -30,34 +36,9 @@ def run(*args, soft=False):
     return True
 
 
-def bom():
-    groups = OrderedDict()
-    for c in N.components():
-        key = (c["mpn"], c["footprint"].split(":")[1])
-        groups.setdefault(key, []).append(c)
-    path = os.path.join(FAB, "fuse_bus_BOM.csv")
-    with open(path, "w", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(["Qty", "References", "MPN / description", "Footprint", "Notes"])
-        notes = {
-            "XFCN TM86260206-2000": "12-24 V input, M8 stud solder terminal (ring lug), 300 A terminal rating, board limited to 100 A. M8 torque 3.0 N*m",
-            "Kefa KF207RB-10.16-4P": "MAXI outputs, 4 poles, up to 16 mm2 / AWG 6, UL 58 A per pole",
-            "Dorabo DB252-5.0-10P-BK": "ATM outputs, 10 poles, up to 1.5 mm2 / AWG 16, UL 10 A",
-            "XFCN XF-507P-A": "Through-hole MAXI holder, 50 A maker rating (not UL); MAXI fuse held to 40 A",
-            "XFCN XF-508PVS-B-B-R": "SMT mini/ATM holder, 30 A maker rating",
-            "XINGLIGHT XL-1005UBC": "0402 blue, 240 mcd @ 20 mA, Vf 3.3 V; ~0.6 mA at 12 V, ~1.7 mA at 29 V",
-            "15k 1% 0603": "0.1 W part; 0.045 W at 29 V (45%), 0.056 W at 32 V",
-            "-": "M3 hardware; H5/H6/H7 (in the +12 V bus): washer <= 10 mm OD (12 mm copper-free ring)",
-        }
-        for (mpn, fp), cs in groups.items():
-            refs = sorted((c["ref"] for c in cs), key=lambda r: (r[0], int(r[1:])))
-            w.writerow([len(cs), " ".join(refs), mpn, fp, notes.get(mpn, "")])
-    print("bom ->", path)
-
-
 def jlc():
     """JLCPCB assembly files: BOM (Comment, Designator, Footprint, LCSC Part #) and CPL."""
-    kdir = os.path.join(DEV, "kicad")
+    kdir = FAB
     groups = OrderedDict()
     for c in N.components():
         if c["ref"].startswith("H"):
@@ -100,20 +81,19 @@ def jlc():
 
 
 def main():
+    import tempfile
     if os.path.isdir(FAB):
         shutil.rmtree(FAB)
-    os.makedirs(os.path.join(FAB, "gerbers"))
+    os.makedirs(FAB)
     os.makedirs(DOCS, exist_ok=True)
-    g = os.path.join(FAB, "gerbers")
+    g = tempfile.mkdtemp(prefix="fuse_bus_gerbers_")      # loose gerbers only go into the zip
     layers = "F.Cu,In1.Cu,In2.Cu,B.Cu,F.Paste,B.Paste,F.Silkscreen,B.Silkscreen,F.Mask,B.Mask,Edge.Cuts"
     run("kicad-cli", "pcb", "export", "gerbers", "--layers", layers, "--subtract-soldermask",
         "--use-drill-file-origin", "-o", g + "/", PCB)
     run("kicad-cli", "pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
         "--generate-map", "--map-format", "pdf", "-o", g + "/", PCB)
     shutil.make_archive(os.path.join(FAB, "fuse_bus_gerbers"), "zip", g)
-    run("kicad-cli", "pcb", "export", "pos", "--side", "front", "--format", "csv", "--units", "mm",
-        "--smd-only", "-o", os.path.join(FAB, "fuse_bus_pos_top.csv"), PCB)
-    bom()
+    shutil.rmtree(g)
     jlc()
 
     # previews
@@ -138,14 +118,6 @@ def main():
         print("schematic export skipped (newer file format than this kicad-cli)")
     run("kicad-cli", "pcb", "export", "pdf", "--layers", "F.Cu,F.Silkscreen,F.Fab,Edge.Cuts",
         "-o", os.path.join(DOCS, "pcb_top_assembly.pdf"), PCB)
-    # one folder holding exactly the three files JLCPCB's order page wants, so the KiCad-format
-    # BOM / pos files in fab/ cannot be picked by mistake
-    up = os.path.join(FAB, "JLCPCB_upload")
-    os.makedirs(up, exist_ok=True)
-    for src in (os.path.join(FAB, "fuse_bus_gerbers.zip"),
-                os.path.join(DEV, "kicad", "fuse_bus_BOM_JLCPCB.csv"),
-                os.path.join(DEV, "kicad", "fuse_bus_CPL_JLCPCB.csv")):
-        shutil.copy2(src, up)
     print("outputs done")
 
 
