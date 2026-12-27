@@ -33,8 +33,7 @@ IN = 25.4
 PLATE_T = 3 / 16 * IN          # 4.7625 mm, 5052-H32
 FLANGE = 15.0                  # plate extends this far past each board edge
 CORNER_R = 4.0
-SIDE_MARGIN = 11.0             # plate body past the PCB's left/right edges: carries the cover screws
-END_MARGIN = 4.0               # plate body past the PCB's top/bottom edges: carries the cover skirt
+PLATE_LIP = 1.0                # plate edge stands this far outside the top cover's footprint
 COVER_SCREW_X = 5.0            # cover screws sit this far outboard of the PCB's left/right edges
 COVER_SCREW_Y = (14.0, None, -14.0)  # from the bottom edge, mid-height, from the top edge
 EAR_R = 8.0                    # corner ear radius about the M5 hole (5 mm edge web at 6.0 hole)
@@ -122,17 +121,19 @@ def cover_screws(w, h):
 
 def plate_geometry(w, h):
     x0, y0, x1, y1 = -FLANGE, -FLANGE, w + FLANGE, h + FLANGE
-    # The body is the PCB outline grown by SIDE/END_MARGIN (room for the top cover's skirt and
-    # screws), with straight corner tabs out to the M5 holes.
-    core = box(-SIDE_MARGIN, -END_MARGIN, w + SIDE_MARGIN, h + END_MARGIN)
+    # The body is shrink-wrapped to the top cover's footprint (PCB + skirt, lobes at the cover
+    # screws) plus PLATE_LIP, with straight corner tabs out to the M5 holes.
+    import gen_cover
+    core = gen_cover.cover_outline(w, h, cover_screws(w, h)).buffer(PLATE_LIP, 32)
+    m = gen_cover.SKIRT_GAP + gen_cover.WALL_T + PLATE_LIP       # core edge past the PCB edge
     ears = []
+    from shapely.geometry import MultiPoint
     for cx, cy, sx, sy in ((x0 + M5_INSET, y0 + M5_INSET, 0, 0), (x1 - M5_INSET, y0 + M5_INSET, w, 0),
                            (x0 + M5_INSET, y1 - M5_INSET, 0, h), (x1 - M5_INSET, y1 - M5_INSET, w, h)):
-        # straight tapered tab: hull of the hole boss and two points EAR_ROOT along the PCB edges
+        # straight tapered tab: hull of the hole boss and two points EAR_ROOT along the body edges
         ux, uy = (1 if sx == 0 else -1), (1 if sy == 0 else -1)
-        ex, ey = sx - ux * SIDE_MARGIN, sy - uy * END_MARGIN
+        ex, ey = sx - ux * m, sy - uy * m
         root = [(ex + ux * EAR_ROOT, ey), (ex, ey + uy * EAR_ROOT), (ex, ey)]
-        from shapely.geometry import MultiPoint
         ears.append(unary_union([Point(cx, cy).buffer(EAR_R, 64), MultiPoint(root).convex_hull]).convex_hull)
     outline = unary_union([core] + ears)
     outline = outline.buffer(EAR_FILLET, 32).buffer(-EAR_FILLET, 32)     # radius inside corners
@@ -147,7 +148,7 @@ def plate_geometry(w, h):
     q = (s[0] + half * math.cos(ang), s[1] + half * math.sin(ang))
     from shapely.geometry import LineString
     slot = LineString([p, q]).buffer(LOC_D / 2, 32)
-    return outline, (x0, y0, x1, y1), a, slot, (p, q), (c1, c2)
+    return outline, outline.bounds, a, slot, (p, q), (c1, c2)
 
 
 def dxf_poly(msp, geom, layer):

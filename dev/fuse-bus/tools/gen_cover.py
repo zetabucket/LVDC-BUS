@@ -22,6 +22,7 @@ from shapely.ops import unary_union
 
 import arcfit  # true lines and arcs for the STEP (same folder)
 
+SILK_WIN = None
 J1_XY = None
 DEV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
@@ -41,9 +42,10 @@ RIB_W = 1.0           # rib width at its root (= wall: thick enough to print, 5 
 RIB_H = 2.0           # rib height above the deck top
 RIB_PITCH = 16.0      # grid of ribs both ways across the deck
 RIB_RIM = 0.3         # rim ribs stand this far back from each opening's edge
-PLUS_L = 9.0          # embossed "+" beside the J1 +12 V input: arm length
-PLUS_W = 1.8          # arm width at the root
-PLUS_H = 1.0          # raised above the deck top (below the 2.0 mm ribs, so they guard it)
+SILK_REACH = 30.0     # silkscreen within this of J1, on its left, gets a viewing window
+NUT_FLANGE = 8.0      # McMaster 93033A107 M3 flange nut
+NUT_GUARD = 2.5       # windows stay this far from any nut flange
+SILK_CLR = 1.0        # window margin round that silkscreen
 DRAFT = 5.0           # degrees, on every wall the mould pulls past (pull direction +Z)
 CUT_CLR = 1.0         # opening clearance round each body that reaches the deck (fuse puller jaws)
 EDGE_RUN = 12.0       # openings this close to the top/bottom edge are terminals: run them out
@@ -65,9 +67,22 @@ def board():
 
     bb = b.GetBoardEdgesBoundingBox()
     w, h = pcbnew.ToMM(bb.GetWidth()) - 0.1, pcbnew.ToMM(bb.GetHeight()) - 0.1
+    # silkscreen block left of J1 (logo, version, ratings): a viewing window goes over it
+    global SILK_WIN, J1_XY
+    J1_XY = j1x, j1y = xy(b.FindFootprintByReference("J1").GetPosition())
+    items = list(b.GetDrawings())
+    for fp in b.GetFootprints():
+        items += list(fp.GraphicalItems())
+    boxes = []
+    for d in items:
+        if d.GetLayerName() != "F.Silkscreen" or d.GetClass() not in ("PCB_TEXT", "PCB_SHAPE"):
+            continue
+        bx = d.GetBoundingBox()
+        (x0, y1), (x1, y0) = xy(bx.GetOrigin()), xy(bx.GetEnd())
+        if j1x - SILK_REACH < x0 and x1 < j1x - 11 and abs((y0 + y1) / 2 - j1y) < SILK_REACH:
+            boxes.append(box(x0, y0, x1, y1))
+    SILK_WIN = unary_union(boxes).envelope.buffer(SILK_CLR, join_style=2) if boxes else None
     import gen_plate
-    global J1_XY
-    J1_XY = xy(b.FindFootprintByReference("J1").GetPosition())
     return w, h, gen_plate.cover_screws(w, h)
 
 
@@ -95,6 +110,14 @@ def bodies_through_deck(w, h):
     return out
 
 
+def cover_outline(w, h, bosses):
+    """The cover's footprint on the plate (before the M5 keep-outs): PCB + gap + wall, with a lobe
+    round each screw boss. gen_plate shrink-wraps the heatsink plate to this."""
+    lobes = [Point(x, y).buffer(BOSS_OD / 2 + LOBE_WALL, 32) for _, x, y in bosses]
+    outline = unary_union([box(0, 0, w, h).buffer(SKIRT_GAP + WALL_T, 16)] + lobes)
+    return outline.buffer(LOBE_FILLET, 16).buffer(-LOBE_FILLET, 16)        # fillet lobe roots
+
+
 def polys(g):
     return list(g.geoms) if hasattr(g, "geoms") else [g]
 
@@ -103,11 +126,8 @@ def main():
     import math
     w, h, bosses = board()
     cuts = bodies_through_deck(w, h)
-    board_r = box(0, 0, w, h)
-    # shrink-wrapped outline at the plate: PCB + gap + wall, with a lobe round each screw boss
     lobes = [Point(x, y).buffer(BOSS_OD / 2 + LOBE_WALL, 32) for _, x, y in bosses]
-    outline = unary_union([board_r.buffer(SKIRT_GAP + WALL_T, 16)] + lobes)
-    outline = outline.buffer(LOBE_FILLET, 16).buffer(-LOBE_FILLET, 16)        # fillet lobe roots
+    outline = cover_outline(w, h, bosses)
     # cavity corners need a radius bigger than the draft run-in (H x tan 5 deg = 0.87 mm) or the
     # drafted corner cone would pass its apex
     g = SKIRT_GAP
@@ -123,6 +143,19 @@ def main():
         if y0 < EDGE_RUN:
             ext.append(box(x0, -big, x1, y1))
     holes = unary_union([c.buffer(CUT_CLR, join_style=2) for c in cuts])
+    if SILK_WIN is not None:
+        # the window may join J1's opening (the silk runs up to it) but keeps a ribbed web to
+        # every other opening (the ATM rows above and below)
+        others = unary_union([c for c in cuts if not c.buffer(CUT_CLR).contains(Point(J1_XY))])
+        win = SILK_WIN.difference(others.buffer(CUT_CLR + MIN_WEB + RIB_W, join_style=2))
+        # and stays clear of the clamp nuts (H5 sits just left of it): the cover is there to guard them
+        import gen_plate
+        nuts = unary_union([Point(x, y).buffer(NUT_FLANGE / 2 + NUT_GUARD, 32) for _, x, y, *_ in
+                            [(r, x, y) for r, x, y in gen_plate.board_data()[2]]])
+        win = win.difference(nuts)
+        win = max(polys(win), key=lambda g: g.area)
+        holes = unary_union([holes, win])
+        print(f"silkscreen window {win.bounds[2] - win.bounds[0]:.1f} x {win.bounds[3] - win.bounds[1]:.1f} mm")
     holes = holes.buffer(0.6, join_style=2).buffer(-0.6, join_style=2)   # merge near-touching openings
     ext = unary_union(ext).buffer(MIN_WEB, join_style=2).buffer(-MIN_WEB, join_style=2)  # no thin posts between run-outs
     deck = outline.difference(holes).difference(ext)
@@ -192,17 +225,6 @@ def main():
                 r = r.cut(t)
         rib_solids.append(r)
     body = body.fuse(fuse_all(rib_solids))
-    # embossed "+" marking the +12 V input: in the clear rib pocket nearest J1 that fits it
-    from shapely.ops import polylabel
-    clear = room.difference(ribs.buffer(0.8, join_style=2))
-    fit = [p for p in polys(clear) if p.geom_type == "Polygon" and
-           p.exterior.distance(polylabel(p, 0.05)) >= PLUS_L * 0.7072 + 0.3]
-    spot = min(fit, key=lambda p: p.distance(Point(J1_XY)))
-    px, py = polylabel(spot, 0.05).coords[0]
-    plus = unary_union([box(px - PLUS_L / 2, py - PLUS_W / 2, px + PLUS_L / 2, py + PLUS_W / 2),
-                        box(px - PLUS_W / 2, py - PLUS_L / 2, px + PLUS_W / 2, py + PLUS_L / 2)])
-    body = body.fuse(fuse_all(arcfit.drafted(plus, DECK_Z + DECK_T, PLUS_H, DRAFT)))
-    print(f"+ mark at ({px:.1f}, {py:.1f}), {Point(px, py).distance(Point(J1_XY)):.1f} mm from J1 centre")
     cover = cq.Workplane().add(body.clean())
     for _, x, y in bosses:      # thread-forming pilots stay straight (screw maker's spec)
         cover = cover.cut(cq.Workplane().workplane(offset=PLATE_TOP - 0.01).center(x, y)
@@ -230,7 +252,6 @@ def main():
     for p in [g for g in polys(deck) if g.geom_type == "Polygon"]:      # openings back on top
         for i in p.interiors:
             ax.fill(*i.xy, color="white", ec="k", lw=0.5)
-    ax.fill(*plus.exterior.xy, color="#24557a", lw=0)
     for ref, x, y in bosses:
         ax.add_patch(plt.Circle((x, y), BOSS_OD / 2, fill=False, ec="#c00", lw=0.8))
         ax.add_patch(plt.Circle((x, y), PILOT_D / 2, color="#c00"))
