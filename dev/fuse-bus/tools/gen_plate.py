@@ -121,7 +121,7 @@ def cover_screws(w, h):
 
 def plate_geometry(w, h):
     x0, y0, x1, y1 = -FLANGE, -FLANGE, w + FLANGE, h + FLANGE
-    # The body is shrink-wrapped to the top cover's footprint (PCB + skirt, lobes at the cover
+    # The body is shrink-wrapped to the top cover's footprint (a rounded rectangle round the PCB and the cover
     # screws) plus PLATE_LIP, with straight corner tabs out to the M5 holes.
     import gen_cover
     core = gen_cover.cover_outline(w, h, cover_screws(w, h)).buffer(PLATE_LIP, 32)
@@ -164,8 +164,6 @@ def main():
     for d in (OUT, TIM_OUT, DOCS):
         os.makedirs(d, exist_ok=True)
     w, h, screws, cover, pads = board_data()
-    # the plate's lobes are concentric with the cover's round each cover screw: fit them exactly so
-    arcfit.SNAP[:] = [(x, y) for _, x, y in cover_screws(w, h)]
     win = windows(pads)
     outline, ext, loc, slot, (sp, sq), clr = plate_geometry(w, h)
 

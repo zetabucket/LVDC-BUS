@@ -36,9 +36,9 @@ DECK_Z = 7.8          # deck underside above the board top: 0.4 mm over the ATM 
 DECK_T = 1.0          # deck thickness (stiffened by the ribs on top)
 WALL_T = 1.0          # perimeter skirt, standing on the plate outside the PCB
 SKIRT_GAP = 0.8       # skirt inner face to the PCB edge, at the plate
-CAVITY_R = 1.5        # skirt inside corner radius (clears the PCB corner by 0.5 mm at the plate)
 LOBE_WALL = 1.0       # plastic round each screw boss where it bulges out of the skirt
-LOBE_FILLET = 11.0    # radius where a lobe meets the skirt (a generous blend; = plate EAR_FILLET + PLATE_LIP)
+COVER_CORNER_R = 12.0 # the cover is a plain rounded rectangle; R12 keeps its corners 6 mm off the M5 holes
+                      # (the slotted one included) without notching them
 M5_TOOL_R = 6.0       # from any M5 hole centre: SHCS head 8.5 (or a 10 mm washer) + clearance, hex key from above
 RIB_W = 1.0           # rib width at its root (= wall: thick enough to print, 5 deg draft each side)
 RIB_H = 2.0           # rib height above the deck top
@@ -125,11 +125,15 @@ def bodies_through_deck(w, h):
 
 
 def cover_outline(w, h, bosses):
-    """The cover's footprint on the plate (before the M5 keep-outs): PCB + gap + wall, with a lobe
-    round each screw boss. gen_plate shrink-wraps the heatsink plate to this."""
-    lobes = [Point(x, y).buffer(BOSS_OD / 2 + LOBE_WALL, 32) for _, x, y in bosses]
-    outline = unary_union([box(0, 0, w, h).buffer(SKIRT_GAP + WALL_T, 16)] + lobes)
-    return outline.buffer(LOBE_FILLET, 16).buffer(-LOBE_FILLET, 16)        # fillet lobe roots
+    """The cover's footprint on the plate (before the M5 keep-outs): a rounded rectangle, PCB +
+    gap + wall top and bottom, out to LOBE_WALL past the screw bosses left and right, so it
+    matches the heatsink plate's straight sides. gen_plate shrink-wraps the plate to this."""
+    m = SKIRT_GAP + WALL_T
+    xs = [x for _, x, _ in bosses]
+    x0 = min([-m] + [x - BOSS_OD / 2 - LOBE_WALL for x in xs])
+    x1 = max([w + m] + [x + BOSS_OD / 2 + LOBE_WALL for x in xs])
+    r = COVER_CORNER_R
+    return box(x0, -m, x1, h + m).buffer(-r, join_style=2).buffer(r, 32)
 
 
 def polys(g):
@@ -139,14 +143,12 @@ def polys(g):
 def main():
     import math
     w, h, bosses = board()
-    arcfit.SNAP[:] = [(x, y) for _, x, y in bosses]     # lobes exactly concentric with the screws
     cuts = bodies_through_deck(w, h)
     lobes = [Point(x, y).buffer(BOSS_OD / 2 + LOBE_WALL, 32) for _, x, y in bosses]
     outline = cover_outline(w, h, bosses)
     # cavity corners need a radius bigger than the draft run-in (H x tan 5 deg = 0.87 mm) or the
     # drafted corner cone would pass its apex
-    g = SKIRT_GAP
-    cavity = box(-g, -g, w + g, h + g).buffer(-CAVITY_R, join_style=2).buffer(CAVITY_R, 16)
+    cavity = outline.buffer(-WALL_T, 32)            # skirt WALL_T thick all round, bosses stand in it
     # the terminal blocks along the top and bottom edges take their wires from the edge side, so
     # each one's opening runs out through the cover edge: no deck or skirt in the wire entry
     ext = []
@@ -306,7 +308,7 @@ def main():
         ax.add_patch(plt.Circle(c, 2.55, fill=False, ec="#555", lw=0.8))
         ax.add_patch(plt.Circle(c, M5_TOOL_R, fill=False, ec="#999", lw=0.6, ls=":"))
     ax.text(w / 2, -16, f"Top cover {w:.2f} x {h:.2f}, deck {DECK_T} mm at {DECK_Z} mm above the board, "
-            f"{WALL_T} mm skirt {SKIRT_GAP} mm off the PCB edge,\n"
+            f"{WALL_T} mm skirt, rounded rectangle (R{COVER_CORNER_R:.0f}) matching the plate's straight sides,\n"
             f"{RIB_W} x {RIB_H} mm ribs on top (darker), {DRAFT:.0f} deg draft on all walls. Shaded = plastic, white = open, grey = plate M5 holes and clearance.", ha="center", fontsize=7)
     ax.set_aspect("equal")
     ax.axis("off")
