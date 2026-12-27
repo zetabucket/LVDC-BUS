@@ -29,13 +29,17 @@ DOCS = os.path.join(DEV, "docs")
 
 DECK_Z = 7.8          # deck underside above the board top: 0.4 mm over the ATM holder tops (7.4),
                       # so the deck laps over the holders and only the fuses come through
-DECK_T = 2.0          # deck thickness
-WALL_T = 2.0          # perimeter skirt, standing on the plate outside the PCB
+DECK_T = 1.0          # deck thickness (stiffened by the ribs on top)
+WALL_T = 1.0          # perimeter skirt, standing on the plate outside the PCB
 SKIRT_GAP = 0.8       # skirt inner face to the PCB edge, at the plate
 CAVITY_R = 1.5        # skirt inside corner radius (clears the PCB corner by 0.5 mm at the plate)
 LOBE_WALL = 1.0       # plastic round each screw boss where it bulges out of the skirt
 LOBE_FILLET = 3.0     # radius where a lobe meets the skirt
 M5_TOOL_R = 6.0       # from any M5 hole centre: SHCS head 8.5 (or a 10 mm washer) + clearance, hex key from above
+RIB_W = 1.0           # rib width at its root (= wall: thick enough to print, 5 deg draft each side)
+RIB_H = 2.0           # rib height above the deck top
+RIB_PITCH = 16.0      # grid of ribs both ways across the deck
+RIB_RIM = 0.3         # rim ribs stand this far back from each opening's edge
 DRAFT = 5.0           # degrees, on every wall the mould pulls past (pull direction +Z)
 CUT_CLR = 1.0         # opening clearance round each body that reaches the deck (fuse puller jaws)
 EDGE_RUN = 12.0       # openings this close to the top/bottom edge are terminals: run them out
@@ -157,6 +161,31 @@ def main():
     # deck openings grow going up (5 deg); terminal run-outs cut through the skirt from the plate
     body = body.cut(fuse_all(tapered(holes, DECK_Z - 0.01, DECK_T + 0.02, -DRAFT)))
     body = body.cut(fuse_all(tapered(ext, PLATE_TOP - 0.01, H + 0.02, -DRAFT)))
+    # ribs on the deck top: a grid both ways, a rim round every opening and one round the deck
+    # edge, all drafted 5 deg. They go on top because the underside sits 0.4 mm over the ATM
+    # holders, with no room for ribs.
+    from shapely.geometry import LineString
+    inset = H * tan + 0.2                                    # the outer skin's draft run-in
+    room = outline.buffer(-inset, join_style=2).difference(
+        unary_union([holes, ext]).buffer(DECK_T * tan + RIB_RIM, join_style=2))
+    room = room.difference(keep_out)
+    x0, y0, x1, y1 = outline.bounds
+    lines = [LineString([(x, y0), (x, y1)]) for x in
+             [w / 2 + k * RIB_PITCH for k in range(-int(w / RIB_PITCH) - 2, int(w / RIB_PITCH) + 3)]]
+    lines += [LineString([(x0, y), (x1, y)]) for y in
+              [h / 2 + k * RIB_PITCH for k in range(-int(h / RIB_PITCH) - 2, int(h / RIB_PITCH) + 3)]]
+    grid = unary_union([ln.buffer(RIB_W / 2, cap_style=2, join_style=2) for ln in lines])
+    rims = room.difference(room.buffer(-RIB_W, join_style=2))
+    ribs = unary_union([grid.intersection(room), rims]).buffer(0)
+    ribs = unary_union([p for p in polys(ribs) if p.geom_type == "Polygon" and p.area > 1.0])
+    rib_solids = []
+    for p in polys(ribs):
+        r = arcfit.drafted(Polygon(p.exterior), DECK_Z + DECK_T, RIB_H, DRAFT)[0]
+        for i in p.interiors:                 # pockets between ribs open up going up
+            for t in arcfit.drafted(Polygon(i), DECK_Z + DECK_T - 0.01, RIB_H + 0.02, -DRAFT):
+                r = r.cut(t)
+        rib_solids.append(r)
+    body = body.fuse(fuse_all(rib_solids))
     cover = cq.Workplane().add(body.clean())
     for _, x, y in bosses:      # thread-forming pilots stay straight (screw maker's spec)
         cover = cover.cut(cq.Workplane().workplane(offset=PLATE_TOP - 0.01).center(x, y)
@@ -177,6 +206,13 @@ def main():
         ax.fill(*p.exterior.xy, color="#cfe3f0", ec="k", lw=0.7)
         for i in p.interiors:
             ax.fill(*i.xy, color="white", ec="k", lw=0.5)
+    for p in polys(ribs):
+        ax.fill(*p.exterior.xy, color="#6f9fc4", lw=0)
+        for i in p.interiors:
+            ax.fill(*i.xy, color="#cfe3f0", lw=0)
+    for p in [g for g in polys(deck) if g.geom_type == "Polygon"]:      # openings back on top
+        for i in p.interiors:
+            ax.fill(*i.xy, color="white", ec="k", lw=0.5)
     for ref, x, y in bosses:
         ax.add_patch(plt.Circle((x, y), BOSS_OD / 2, fill=False, ec="#c00", lw=0.8))
         ax.add_patch(plt.Circle((x, y), PILOT_D / 2, color="#c00"))
@@ -185,9 +221,9 @@ def main():
     for c in m5s:
         ax.add_patch(plt.Circle(c, 2.55, fill=False, ec="#555", lw=0.8))
         ax.add_patch(plt.Circle(c, M5_TOOL_R, fill=False, ec="#999", lw=0.6, ls=":"))
-    ax.text(w / 2, -6, f"Top cover {w:.2f} x {h:.2f}, deck {DECK_T} mm at {DECK_Z} mm above the board, "
+    ax.text(w / 2, -16, f"Top cover {w:.2f} x {h:.2f}, deck {DECK_T} mm at {DECK_Z} mm above the board, "
             f"{WALL_T} mm skirt {SKIRT_GAP} mm off the PCB edge,\n"
-            f"{DRAFT:.0f} deg draft on all walls. Shaded = plastic, white = open, grey = plate M5 holes and clearance.", ha="center", fontsize=7)
+            f"{RIB_W} x {RIB_H} mm ribs on top (darker), {DRAFT:.0f} deg draft on all walls. Shaded = plastic, white = open, grey = plate M5 holes and clearance.", ha="center", fontsize=7)
     ax.set_aspect("equal")
     ax.axis("off")
     fig.savefig(os.path.join(DOCS, "top_cover.png"), bbox_inches="tight")
