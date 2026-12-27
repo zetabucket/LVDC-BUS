@@ -147,7 +147,11 @@ def main():
         # the window may join J1's opening (the silk runs up to it) but keeps a ribbed web to
         # every other opening (the ATM rows above and below)
         others = unary_union([c for c in cuts if not c.buffer(CUT_CLR).contains(Point(J1_XY))])
-        win = SILK_WIN.difference(others.buffer(CUT_CLR + MIN_WEB + RIB_W, join_style=2))
+        j1cut = unary_union([c.buffer(CUT_CLR, join_style=2) for c in cuts
+                             if c.buffer(CUT_CLR).contains(Point(J1_XY))])
+        # one clean rectangle over J1 and its silkscreen, both centred on J1's centre line
+        win = unary_union([SILK_WIN, j1cut]).envelope
+        win = win.difference(others.buffer(CUT_CLR + MIN_WEB + RIB_W, join_style=2))
         # and stays clear of the clamp nuts (H5 sits just left of it): the cover is there to guard them
         import gen_plate
         nuts = unary_union([Point(x, y).buffer(NUT_FLANGE / 2 + NUT_GUARD, 32) for _, x, y, *_ in

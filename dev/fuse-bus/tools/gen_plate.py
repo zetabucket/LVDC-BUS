@@ -32,13 +32,13 @@ DOCS = os.path.join(DEV, "docs")
 IN = 25.4
 PLATE_T = 3 / 16 * IN          # 4.7625 mm, 5052-H32
 FLANGE = 15.0                  # plate extends this far past each board edge
-CORNER_R = 4.0
+CORNER_R = 6.0                 # outside corners (the cover-screw lobes are R6)
 PLATE_LIP = 1.0                # plate edge stands this far outside the top cover's footprint
 COVER_SCREW_X = 5.0            # cover screws sit this far outboard of the PCB's left/right edges
 COVER_SCREW_Y = (14.0, None, -14.0)  # from the bottom edge, mid-height, from the top edge
 EAR_R = 8.0                    # corner ear radius about the M5 hole (5 mm edge web at 6.0 hole)
 EAR_ROOT = 22.0                # tab sides meet the PCB edges this far from the corner
-EAR_FILLET = 2.0               # small radius where the tab meets the body
+EAR_FILLET = 10.0              # heavy radius where tabs and screw lobes meet the body
 M5_INSET = 8.0                 # M5 hole centre from the plate corner (x and y)
 LOC_D = 5.1                    # 4-way locator (M5 shoulder / 5 mm dowel)
 LOC_SLOT_FLOAT = 1.0           # slot length = LOC_D + 2 x float, aimed at the round locator

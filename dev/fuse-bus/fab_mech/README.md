@@ -35,7 +35,7 @@ McMaster's own STEP models for these can be downloaded from each part's page.
 The washer's thickness band (0.5-0.7) sets the TIM gap: 34-8 % compression of a 0.76 mm pad. Nylon creeps under clamp load; for a tighter, creep-free stop, cut 0.5 mm G-10/FR4 or PEI shims.
 
 ## Heatsink plate
-- 5052-H32, 3/16" (4.76 mm), 146.33 x 182.90 mm overall. The body is shrink-wrapped to the top cover's footprint plus 1 mm (2.8 mm past the PCB edge, lobes round the six cover screws), with straight tapered corner tabs out to the M5 holes.
+- 5052-H32, 3/16" (4.76 mm), 146.33 x 182.90 mm overall. The body is shrink-wrapped to the top cover's footprint plus 1 mm (2.8 mm past the PCB edge, lobes round the six cover screws), with straight tapered corner tabs out to the M5 holes. Heavy fillets on the outer profile: R10 where the tabs and screw lobes meet the body, R6 on the outside corners.
 - M5 mounting, holes 8 mm in from each corner:
   - bottom-left: 5.1 mm round, 4-way locator
   - top-right: 5.1 x 7.1 mm slot aimed at the round hole, 2-way locator
@@ -53,7 +53,7 @@ The PCB back copper and the thermal vias are the +12 V bus. The plate is normall
 ## Top cover
 - Printed in clear PETG or polycarbonate so the blue LEDs show through. 1.0 mm deck with its underside 7.8 mm above the board (0.4 mm over the ATM holder tops), 1.0 mm skirt.
 - Ribs on the deck top, 1.0 mm wide at the root x 2.0 mm tall, 5 deg draft: a 16 mm grid both ways, a rim rib 0.3 mm back from every opening and one round the deck edge. They go on top because the underside has no room over the ATM holders. Rib tops sit 10.8 mm above the board; the ATM fuses stand to 16.9.
-- A viewing window over the silkscreen block left of J1 (logo, version, ratings), joined to J1's opening. It keeps a ribbed web to the ATM rows and stays 2.5 mm off the H5 clamp nut's flange, so the nuts stay guarded.
+- One rectangular viewing window over J1 and the silkscreen block beside it (ratings, logo, version). The PCB silk block is centred on J1's centre line, so the window is a single clean rectangle. It keeps a ribbed web to the ATM rows and stays 2.5 mm off the H5 clamp nut's flange, so the nuts stay guarded.
 - Shrink-wrapped: the skirt runs 0.8 mm off the PCB edge, bulging out only into a lobe round each screw boss. It stays at least 6 mm from every plate M5 hole centre, so an M5 socket-head (8.5 head) or a 10 mm washer drops in and a hex key reaches it from above.
 - 5 deg draft (pull +Z) on the skirt inside and out, every deck opening and the bosses. Only the 2.45 mm thread-forming pilots are straight, per the screw maker's spec (use a core pin, or drill them).
 - Openings follow every part body that reaches the deck (ATM fuses, MAXI holders, terminals, the M8 input) with 1.0 mm clearance for fuse-puller jaws. The terminal openings run out through the top and bottom edges to keep the wire entries clear.
