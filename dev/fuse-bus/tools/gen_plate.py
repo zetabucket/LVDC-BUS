@@ -135,7 +135,11 @@ def plate_geometry(w, h):
         ex, ey = sx - ux * m, sy - uy * m
         root = [(ex + ux * EAR_ROOT, ey), (ex, ey + uy * EAR_ROOT), (ex, ey)]
         ears.append(unary_union([Point(cx, cy).buffer(EAR_R, 64), MultiPoint(root).convex_hull]).convex_hull)
-    outline = unary_union([core] + ears)
+    # left and right edges run straight from ear to ear, tangent to the outside of the cover-screw
+    # lobes: no scalloped web between the screws
+    reach = COVER_SCREW_X + gen_cover.BOSS_OD / 2 + gen_cover.LOBE_WALL + PLATE_LIP
+    sides = [box(-reach, y0 + M5_INSET, 0, y1 - M5_INSET), box(w, y0 + M5_INSET, w + reach, y1 - M5_INSET)]
+    outline = unary_union([core] + ears + sides)
     outline = outline.buffer(EAR_FILLET, 32).buffer(-EAR_FILLET, 32)     # radius inside corners
     outline = outline.buffer(-CORNER_R, 32).buffer(CORNER_R, 32)         # radius outside corners
     a = (x0 + M5_INSET, y0 + M5_INSET)               # bottom-left: 4-way round locator
