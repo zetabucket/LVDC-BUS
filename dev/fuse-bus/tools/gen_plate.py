@@ -160,6 +160,8 @@ def main():
     for d in (OUT, TIM_OUT, DOCS):
         os.makedirs(d, exist_ok=True)
     w, h, screws, cover, pads = board_data()
+    # the plate's lobes are concentric with the cover's round each cover screw: fit them exactly so
+    arcfit.SNAP[:] = [(x, y) for _, x, y in cover_screws(w, h)]
     win = windows(pads)
     outline, ext, loc, slot, (sp, sq), clr = plate_geometry(w, h)
 

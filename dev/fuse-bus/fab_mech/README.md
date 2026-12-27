@@ -35,7 +35,7 @@ McMaster's own STEP models for these can be downloaded from each part's page.
 The washer's thickness band (0.5-0.7) sets the TIM gap: 34-8 % compression of a 0.76 mm pad. Nylon creeps under clamp load; for a tighter, creep-free stop, cut 0.5 mm G-10/FR4 or PEI shims.
 
 ## Heatsink plate
-- 5052-H32, 3/16" (4.76 mm), 146.33 x 182.90 mm overall. The body is shrink-wrapped to the top cover's footprint plus 1 mm (2.8 mm past the PCB edge, lobes round the six cover screws), with straight tapered corner tabs out to the M5 holes. Heavy fillets on the outer profile: R10 where the tabs and screw lobes meet the body, R6 on the outside corners.
+- 5052-H32, 3/16" (4.76 mm), 146.33 x 182.90 mm overall. The body is shrink-wrapped to the top cover's footprint plus 1 mm (2.8 mm past the PCB edge, lobes round the six cover screws), with straight tapered corner tabs out to the M5 holes. Heavy fillets on the outer profile: R10 where the tabs and screw lobes meet the body, R6 on the outside corners. Round each cover screw the plate edge is concentric with the cover: lobe R6 on the plate against R5 on the cover, and the cover's lobe root fillet is R11 so the plate's R10 runs parallel to it, 1 mm out. The lobe arcs are fitted exactly on the screw centres in the DXF and STEP.
 - M5 mounting, holes 8 mm in from each corner:
   - bottom-left: 5.1 mm round, 4-way locator
   - top-right: 5.1 x 7.1 mm slot aimed at the round hole, 2-way locator

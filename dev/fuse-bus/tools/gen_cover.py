@@ -38,7 +38,8 @@ WALL_T = 1.0          # perimeter skirt, standing on the plate outside the PCB
 SKIRT_GAP = 0.8       # skirt inner face to the PCB edge, at the plate
 CAVITY_R = 1.5        # skirt inside corner radius (clears the PCB corner by 0.5 mm at the plate)
 LOBE_WALL = 1.0       # plastic round each screw boss where it bulges out of the skirt
-LOBE_FILLET = 3.0     # radius where a lobe meets the skirt
+LOBE_FILLET = 11.0    # radius where a lobe meets the skirt: the plate's R10 (EAR_FILLET) plus PLATE_LIP, so
+                      # the plate edge runs concentric with the cover all round each screw lobe
 M5_TOOL_R = 6.0       # from any M5 hole centre: SHCS head 8.5 (or a 10 mm washer) + clearance, hex key from above
 RIB_W = 1.0           # rib width at its root (= wall: thick enough to print, 5 deg draft each side)
 RIB_H = 2.0           # rib height above the deck top
@@ -139,6 +140,7 @@ def polys(g):
 def main():
     import math
     w, h, bosses = board()
+    arcfit.SNAP[:] = [(x, y) for _, x, y in bosses]     # lobes exactly concentric with the screws
     cuts = bodies_through_deck(w, h)
     lobes = [Point(x, y).buffer(BOSS_OD / 2 + LOBE_WALL, 32) for _, x, y in bosses]
     outline = cover_outline(w, h, bosses)
