@@ -14,7 +14,7 @@ connection, and a "fuse present" LED on every output.
 | Indicators | 28 × (15 kΩ 0603 + XINGLIGHT XL-1005UBC blue 0402 LED (LCSC C22355736)) from each output to GND |
 | Mounting | 4 × M3 plated corner holes (Ø3.2 mm) (GND), joined by a 1.0 mm GND ring around the perimeter, + 3 × M3 non-plated holes in the +12 V bus (Ø3.2 mm): H5 centre, H6/H7 at mid-height on the left and right edges to clamp the board flat onto the heatsink TIM pad. Each has a 12 mm copper-free ring on the outer layers; metal M3 OK with a washer ≤ 10 mm OD |
 
-The bottom silkscreen carries the version mark "SNBussy v0.6" next to a sad-fumo
+The bottom silkscreen carries the version mark "LVBussy v0.6" next to a sad-fumo
 logo traced from a photo (`tools/fumo_art.py`, vector copy in `docs/sad_fumo.svg`).
 Change `VERSION` in `tools/gen_pcb.py` to bump it.
 

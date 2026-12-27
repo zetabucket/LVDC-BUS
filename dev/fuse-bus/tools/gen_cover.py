@@ -23,6 +23,8 @@ from shapely.ops import unary_union
 import arcfit  # true lines and arcs for the STEP (same folder)
 
 SILK_WIN = None
+INPUT_WIN = None
+FOOTPRINTS = []
 J1_XY = None
 DEV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
@@ -46,6 +48,10 @@ SILK_REACH = 30.0     # silkscreen within this of J1, on its left, gets a viewin
 NUT_FLANGE = 8.0      # McMaster 93033A107 M3 flange nut
 NUT_GUARD = 2.5       # windows stay this far from any nut flange
 SILK_CLR = 1.0        # window margin round that silkscreen
+CURTAIN_T = 1.2       # wall hung from the deck round the input (J1) window, down to the board
+CURTAIN_GAP = 0.3     # its bottom edge stands this far off the board top: less than any loose
+                      # washer or nut is thick, so nothing dropped into the window can slide under
+PART_CLR = 0.3        # that wall stays at least this far from every part body, at any height
 DRAFT = 5.0           # degrees, on every wall the mould pulls past (pull direction +Z)
 CUT_CLR = 1.0         # opening clearance round each body that reaches the deck (fuse puller jaws)
 EDGE_RUN = 12.0       # openings this close to the top/bottom edge are terminals: run them out
@@ -98,8 +104,16 @@ def bodies_through_deck(w, h):
     asm = cq.importers.importStep(step).val()
     zc = BOARD_T + DECK_Z
     out = []
+    global FOOTPRINTS
+    FOOTPRINTS = []
     for solid in asm.Solids() or asm.Shells():
-        if solid.BoundingBox().zmax <= zc:
+        bb = solid.BoundingBox()
+        if bb.zmax > BOARD_T + 0.01 and bb.zmin > -0.5:      # every part body on the top side
+            v, _ = solid.tessellate(0.1, 0.3)
+            pts = [(p.x, p.y) for p in v if p.z > BOARD_T - 0.05]
+            if len(pts) >= 3:
+                FOOTPRINTS.append(MultiPoint(pts).convex_hull)
+        if bb.zmax <= zc:
             continue                       # wholly under the deck: LEDs, resistors, holder bases
         verts, _ = solid.tessellate(0.1, 0.3)
         pts = [(v.x, v.y) for v in verts if v.z >= zc - 0.01]
@@ -147,7 +161,9 @@ def main():
         # the window may join J1's opening (the silk runs up to it) but keeps a ribbed web to
         # every other opening (the ATM rows above and below)
         others = unary_union([c for c in cuts if not c.buffer(CUT_CLR).contains(Point(J1_XY))])
-        j1cut = unary_union([c.buffer(CUT_CLR, join_style=2) for c in cuts
+        # J1's part grows by the curtain's draft run-in, so the wall foot keeps CUT_CLR off J1 too
+        run_in = (DECK_Z - CURTAIN_GAP) * math.tan(math.radians(DRAFT))
+        j1cut = unary_union([c.buffer(CUT_CLR + run_in, join_style=2) for c in cuts
                              if c.buffer(CUT_CLR).contains(Point(J1_XY))])
         # one clean rectangle over J1 and its silkscreen, both centred on J1's centre line
         win = unary_union([SILK_WIN, j1cut]).envelope
@@ -158,6 +174,8 @@ def main():
                             [(r, x, y) for r, x, y in gen_plate.board_data()[2]]])
         win = win.difference(nuts)
         win = max(polys(win), key=lambda g: g.area)
+        global INPUT_WIN
+        INPUT_WIN = win
         holes = unary_union([holes, win])
         print(f"silkscreen window {win.bounds[2] - win.bounds[0]:.1f} x {win.bounds[3] - win.bounds[1]:.1f} mm")
     holes = holes.buffer(0.6, join_style=2).buffer(-0.6, join_style=2)   # merge near-touching openings
@@ -197,12 +215,34 @@ def main():
     # outer skin and the cavity under the deck both draft inward going up (cover pulls upward)
     body = fuse_all(tapered(outline, PLATE_TOP, H, DRAFT))
     body = body.cut(fuse_all(tapered(cavity, PLATE_TOP - 0.01, DECK_Z - PLATE_TOP + 0.01, DRAFT)))
+    # input window curtain: a wall hung from the deck all round J1's window, down to CURTAIN_GAP
+    # off the board, so a dropped nut, washer or lug can't wander from the M8 terminal into the
+    # cavity and bridge parts under the deck. Both faces draft with the opening (it grows going
+    # up), so the wall meets the deck opening exactly and keeps CURTAIN_T all the way down.
+    curtain = None
+    if INPUT_WIN is not None:
+        ch = DECK_Z - CURTAIN_GAP
+        inner = INPUT_WIN.buffer(-ch * tan, join_style=2)          # the opening at the wall foot
+        ring = inner.buffer(CURTAIN_T, join_style=2).difference(inner)
+        top_ring = INPUT_WIN.buffer(CURTAIN_T, join_style=2).difference(INPUT_WIN)
+        hits = [f for f in FOOTPRINTS if f.distance(unary_union([ring, top_ring])) < PART_CLR]
+        assert not hits, f"input curtain is within {PART_CLR} mm of {len(hits)} part bodies"
+        near = min(FOOTPRINTS, key=lambda f: f.distance(ring.union(top_ring)))
+        print(f"input curtain {CURTAIN_T} mm, foot {CURTAIN_GAP} mm off the board, closest part body "
+              f"{near.distance(ring.union(top_ring)):.2f} mm (body at {[round(v, 1) for v in near.bounds]})")
+        cw = tapered(inner.buffer(CURTAIN_T, join_style=2), CURTAIN_GAP, ch + DECK_T * 0.5, -DRAFT)
+        bore = fuse_all(tapered(inner, CURTAIN_GAP - 0.01, ch + DECK_T + 0.1, -DRAFT))
+        body = body.fuse(fuse_all(cw)).cut(bore)        # the bore is also the window through the deck
+        curtain = ring
     # bosses: 5 deg cones standing on the plate
     for _, x, y in bosses:
         r0 = BOSS_OD / 2 + 0.5
         body = body.fuse(cq.Solid.makeCone(r0, r0 - H * tan, H, cq.Vector(x, y, PLATE_TOP)))
     # deck openings grow going up (5 deg); terminal run-outs cut through the skirt from the plate
-    body = body.cut(fuse_all(tapered(holes, DECK_Z - 0.01, DECK_T + 0.02, -DRAFT)))
+    # (the input window's opening is already cut through the deck by its curtain's inner face)
+    deck_holes = holes if curtain is None else unary_union(
+        [p for p in polys(holes) if not p.intersects(INPUT_WIN.representative_point())])
+    body = body.cut(fuse_all(tapered(deck_holes, DECK_Z - 0.01, DECK_T + 0.02, -DRAFT)))
     body = body.cut(fuse_all(tapered(ext, PLATE_TOP - 0.01, H + 0.02, -DRAFT)))
     # ribs on the deck top: a grid both ways, a rim round every opening and one round the deck
     # edge, all drafted 5 deg. They go on top because the underside sits 0.4 mm over the ATM
