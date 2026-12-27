@@ -16,6 +16,8 @@ FIT_TOL = 0.004       # mm: max deviation of any source vertex from the fitted l
 MAX_R = 200.0         # anything flatter than this is treated as a line (no design arc is this big)
 SPLIT_DEG = 170.0
 MAX_CHORD = 2.0       # mm: buffer() facets on the radii used here are under 1 mm
+SNAP = []             # design centres (x, y): an arc fitted within SNAP_TOL of one is put exactly on it,
+SNAP_TOL = 0.05       # with its radius rounded to 0.01 mm, so arcs meant to be concentric are exactly so
 MAX_STEP_DEG = 15.0   # buffer() facets are 2.8-5.6 deg; a bigger step is a straight edge, not arc     # arcs longer than this are split (three-point arcs and DXF stay unambiguous)
 
 
@@ -108,7 +110,54 @@ def fit_ring(coords):
                 tm = (t0 + t1) / 2
                 segs.append(("A", p0, (ux + r * math.cos(tm), uy + r * math.sin(tm)), p1, (ux, uy), r, t0, t1))
         i = j
-    return segs
+    return _snap(segs) if SNAP else segs
+
+
+def _snap(segs):
+    """Put arcs that sit on a design centre (SNAP) exactly on it, rounding the radius, merge
+    neighbours that share it, and move the shared end points onto the snapped circle."""
+    out = []
+    for s in segs:
+        if s[0] == "A":
+            c = min(SNAP, key=lambda q: math.hypot(q[0] - s[4][0], q[1] - s[4][1]))
+            if math.hypot(c[0] - s[4][0], c[1] - s[4][1]) <= SNAP_TOL:
+                r = round(s[5] * 20) / 20          # design radii are 0.05 mm multiples
+                if out and out[-1][0] == "A" and out[-1][4] == tuple(c) and out[-1][5] == r:
+                    prev = out.pop()
+                    t0 = prev[6]
+                else:
+                    t0 = math.atan2(s[1][1] - c[1], s[1][0] - c[0])
+                t1 = math.atan2(s[3][1] - c[1], s[3][0] - c[0])
+                # keep the sense of rotation of the fitted arc
+                if s[7] > s[6]:
+                    while t1 <= t0:
+                        t1 += 2 * math.pi
+                else:
+                    while t1 >= t0:
+                        t1 -= 2 * math.pi
+                P = lambda t: (c[0] + r * math.cos(t), c[1] + r * math.sin(t))  # noqa: E731
+                out.append(("A", P(t0), P((t0 + t1) / 2), P(t1), tuple(c), r, t0, t1))
+                continue
+        out.append(s)
+    # stitch: each segment starts where the one before it ends (snapped arcs win)
+    n = len(out)
+    for k in range(n):
+        a, b = out[k], out[(k + 1) % n]
+        end = a[2] if a[0] == "L" else a[3]
+        start = b[1]
+        if end == start:
+            continue
+        snapped_b = b[0] == "A" and b[4] in [tuple(q) for q in SNAP]
+        pt = start if snapped_b else end
+        if a[0] == "L":
+            out[k] = ("L", a[1], pt)
+        elif not (a[4] in [tuple(q) for q in SNAP]):
+            out[k] = a[:3] + (pt,) + a[4:]
+        if b[0] == "L":
+            out[(k + 1) % n] = ("L", pt, b[2])
+        elif not snapped_b:
+            out[(k + 1) % n] = (b[0], pt) + b[2:]
+    return out
 
 
 def polys(g):
