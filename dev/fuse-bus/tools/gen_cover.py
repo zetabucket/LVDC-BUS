@@ -37,6 +37,8 @@ DECK_T = 1.0          # deck thickness (stiffened by the ribs on top)
 WALL_T = 1.0          # perimeter skirt, standing on the plate outside the PCB
 SKIRT_GAP = 0.8       # skirt inner face to the PCB edge, at the plate
 CAVITY_R = 1.5        # skirt inside corner radius (clears the PCB corner by 0.5 mm at the plate)
+BASE_FLANGE_W = 3.0   # base flange: runs out this far past the skirt, on the plate, all round
+BASE_FLANGE_T = 1.2   # its thickness (stiffens the skirt foot and seals it down on the plate)
 LOBE_WALL = 1.0       # plastic round each screw boss where it bulges out of the skirt
 LOBE_FILLET = 11.0    # radius where a lobe meets the skirt (a generous blend; = plate EAR_FILLET + PLATE_LIP)
 M5_TOOL_R = 6.0       # from any M5 hole centre: SHCS head 8.5 (or a 10 mm washer) + clearance, hex key from above
@@ -124,11 +126,13 @@ def bodies_through_deck(w, h):
     return out
 
 
-def cover_outline(w, h, bosses):
-    """The cover's footprint on the plate (before the M5 keep-outs): PCB + gap + wall, with a lobe
-    round each screw boss. gen_plate shrink-wraps the heatsink plate to this."""
+def cover_outline(w, h, bosses, flange=True):
+    """The cover's footprint on the plate (before the M5 keep-outs): PCB + gap + wall (+ the base
+    flange), with a lobe round each screw boss. gen_plate shrink-wraps the heatsink plate to this.
+    flange=False gives the skirt's outer skin."""
     lobes = [Point(x, y).buffer(BOSS_OD / 2 + LOBE_WALL, 32) for _, x, y in bosses]
-    outline = unary_union([box(0, 0, w, h).buffer(SKIRT_GAP + WALL_T, 16)] + lobes)
+    out = SKIRT_GAP + WALL_T + (BASE_FLANGE_W if flange else 0)
+    outline = unary_union([box(0, 0, w, h).buffer(out, 16)] + lobes)
     return outline.buffer(LOBE_FILLET, 16).buffer(-LOBE_FILLET, 16)        # fillet lobe roots
 
 
@@ -142,7 +146,8 @@ def main():
     arcfit.SNAP[:] = [(x, y) for _, x, y in bosses]     # lobes exactly concentric with the screws
     cuts = bodies_through_deck(w, h)
     lobes = [Point(x, y).buffer(BOSS_OD / 2 + LOBE_WALL, 32) for _, x, y in bosses]
-    outline = cover_outline(w, h, bosses)
+    outline = cover_outline(w, h, bosses, flange=False)
+    flange = cover_outline(w, h, bosses)
     # cavity corners need a radius bigger than the draft run-in (H x tan 5 deg = 0.87 mm) or the
     # drafted corner cone would pass its apex
     g = SKIRT_GAP
@@ -193,6 +198,7 @@ def main():
     m5s = [loc, sp, sq, *clr]
     keep_out = unary_union([Point(c).buffer(M5_TOOL_R, 32) for c in m5s])
     outline = outline.difference(keep_out)
+    flange = flange.difference(keep_out)
     deck = deck.difference(keep_out)
     m5_gap = min(outline.distance(Point(c)) for c in m5s)
     assert m5_gap >= M5_TOOL_R, f"cover is {m5_gap:.1f} mm from an M5 hole centre (needs {M5_TOOL_R})"
@@ -215,6 +221,7 @@ def main():
 
     # outer skin and the cavity under the deck both draft inward going up (cover pulls upward)
     body = fuse_all(tapered(outline, PLATE_TOP, H, DRAFT))
+    body = body.fuse(fuse_all(tapered(flange, PLATE_TOP, BASE_FLANGE_T, DRAFT)))   # base flange
     body = body.cut(fuse_all(tapered(cavity, PLATE_TOP - 0.01, DECK_Z - PLATE_TOP + 0.01, DRAFT)))
     # input window curtain: a wall hung from the deck all round J1's window, down to CURTAIN_GAP
     # off the board, so a dropped nut, washer or lug can't wander from the M8 terminal into the
@@ -286,6 +293,9 @@ def main():
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     fig, ax = plt.subplots(figsize=(8, 10), dpi=150)
+    for p in polys(flange.difference(ext)):                                # base flange, under all
+        if p.geom_type == "Polygon":
+            ax.fill(*p.exterior.xy, color="#e4eef6", ec="#6f9fc4", lw=0.6)
     for p in [g for g in polys(deck) if g.geom_type == "Polygon"]:
         ax.fill(*p.exterior.xy, color="#cfe3f0", ec="k", lw=0.7)
         for i in p.interiors:
@@ -307,7 +317,7 @@ def main():
         ax.add_patch(plt.Circle(c, M5_TOOL_R, fill=False, ec="#999", lw=0.6, ls=":"))
     ax.text(w / 2, -16, f"Top cover {w:.2f} x {h:.2f}, deck {DECK_T} mm at {DECK_Z} mm above the board, "
             f"{WALL_T} mm skirt {SKIRT_GAP} mm off the PCB edge,\n"
-            f"{RIB_W} x {RIB_H} mm ribs on top (darker), {DRAFT:.0f} deg draft on all walls. Shaded = plastic, white = open, grey = plate M5 holes and clearance.", ha="center", fontsize=7)
+            f"{BASE_FLANGE_W} x {BASE_FLANGE_T} mm base flange (palest), {RIB_W} x {RIB_H} mm ribs on top (darker), {DRAFT:.0f} deg draft on all walls. Shaded = plastic, white = open, grey = plate M5 holes and clearance.", ha="center", fontsize=7)
     ax.set_aspect("equal")
     ax.axis("off")
     fig.savefig(os.path.join(DOCS, "top_cover.png"), bbox_inches="tight")
