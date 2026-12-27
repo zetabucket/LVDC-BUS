@@ -124,7 +124,7 @@ dev/fuse-bus/
     FuseBus.pretty/ project footprint library (all drawn from datasheets)
     fp-lib-table
     drc_report.txt  0 violations, 0 unconnected
-  fab/              Gerbers + Excellon drill (zip), BOM, top pick-and-place
+  fab/              the three JLCPCB upload files: Gerbers + drill (zip), JLC BOM, JLC CPL
   docs/             PNG previews of each copper layer, schematic PDF/PNG, assembly PDF
   tools/            Python generators; layout.py is the single source of truth
 ```
