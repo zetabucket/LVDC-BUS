@@ -26,7 +26,7 @@ ZONE_CLR = 0.6           # IPC-2221B B2 (external, uncoated) for 31-50 V: covers
 GND_W = 0.5
 RING_W = 1.0
 SIG_W = 0.25
-VERSION = "SNBussy v0.6"
+VERSION = "LVBussy v0.6"
 ATM_FW = 1.9      # half-width of an ATM strip in the fan (keeps 0.6 mm square to the next fan)
 ATM_LED_DX, ATM_LED_DY, ATM_R_DY = 1.45, 1.2, 3.7    # ATM LED / R centres from column, body edge
 MAXI_LED_DX, MAXI_R_DX, MAXI_IND_DY = 0.45, 1.7, 1.92  # MAXI LED / R from strip edge, body edge
@@ -483,16 +483,20 @@ def build():
     x0 = L.CENTER_HOLE[0] + L.H5_KEEP_R + 0.5
     x1 = L.INPUT_BODY_X - 0.8
     cx = (x0 + x1) / 2
-    y = L.INNER_BOT - 0.4          # first line clears the inner ATM holders by about 1 mm
-    for txt, sz in (("FUSE-BUS 28CH", 1.0),
-                    ("12-24V DC", 1.0),
-                    ("8x MAXI <=40A", 0.9),
-                    ("20x ATM <=10A", 0.9),
-                    ("100A NOMINAL", 0.9),
-                    ("200A HEATSINKED", 0.9),
-                    ("4L 2oz ALL LAYERS", 0.85),
-                    ("LED ON = FUSE OK", 0.85),
-                    ("H1-H4 = GND", 0.85)):
+    lines = (("FUSE-BUS 28CH", 1.0),
+             ("12-24V DC", 1.0),
+             ("8x MAXI <=40A", 0.9),
+             ("20x ATM <=10A", 0.9),
+             ("100A NOMINAL", 0.9),
+             ("200A HEATSINKED", 0.9),
+             ("4L 2oz ALL LAYERS", 0.85),
+             ("LED ON = FUSE OK", 0.85),
+             ("H1-H4 = GND", 0.85))
+    # the block (text, logo, version) is centred on J1's centre line, so it sits square in the
+    # top cover's J1 window. Its span, from the first line's top to the version text's bottom,
+    # measured on the built board: 1.05 below the start y to 33.04 below it.
+    y = L.Y_C - (1.05 + 33.04) / 2
+    for txt, sz in lines:
         y += sz + 0.9
         B.silk(cx, y, txt, size=sz, layer=pcbnew.F_SilkS)
     add_logo(B, cx, y + 8.0, 12.0, layer=pcbnew.F_SilkS, mirror=False)
