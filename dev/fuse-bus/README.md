@@ -13,7 +13,7 @@ connection, and a "fuse present" LED on every output.
 | MAXI outputs | 8 × XFCN XF-507P-A through-hole holders (LCSC C5249802) → J2 (top-left) and J3 (bottom-left), Kefa KF207RB-10.16-4P (LCSC C2975094), 4 poles each |
 | ATM outputs | 20 × XFCN XF-508PVS-B-B-R SMT holders (LCSC C42419935) → J4 (top-right) and J5 (bottom-right), Dorabo DB252-5.0-10P-BK (LCSC C5454557), 10 poles each |
 | Indicators | 30 × (15 kΩ 0603 + XINGLIGHT XL-1005UBC blue 0402 LED (LCSC C22355736)) from each output to GND: 28 channel LEDs in the edge strip outboard of the terminal blocks, each just left of its wire entry, and D29 / D30 for HC1 / HC2 beside J8 / J11 |
-| Mounting | 4 × M3 plated corner holes (Ø3.2 mm, 7.0 mm GND pads) joined by a GND ring around the perimeter, + 3 × M3 non-plated clamp holes: H5 centre, H6 left edge mid-height, H7 right of the ATM holders, just left of J1's feed. H2 / H3 sit inboard of the high-current column. All seven take PEM studs from the heatsink plate (see `fab_mech/README.md`) |
+| Mounting | 4 × M3 plated corner holes (Ø3.2 mm, 7.0 mm GND pads) joined by a GND ring around the perimeter, + 3 × M3 non-plated clamp holes: H5 centre, H6 left edge mid-height, H7 right of the ATM holders, just left of J1's feed. H2 / H3 sit inboard of the high-current column. All seven take M3 hex standoffs threaded into the tapped heatsink plate, and the cover screws to their tops (see `fab_mech/README.md`) |
 
 The bottom silkscreen carries the version mark "LVBussy v0.6" next to a sad-fumo
 logo traced from a photo (`tools/fumo_art.py`, vector copy in `docs/sad_fumo.svg`).
@@ -93,9 +93,9 @@ before but visible; the InGaN LED is rated 600 mcd at 20 mA) up to 1.7 mA and 45
 The LED is lit only when the fuse is present and intact. It stays dark for a
 missing fuse, a blown fuse, or a dead bus.
 
-* **The LEDs' GND comes only through plated corner holes H1–H4.** The steel board
-  nut and washer on each corner PEM stud carry it to the heatsink plate, so ground
-  the plate (or put a ring terminal from a GND wire under a corner board nut). With
+* **The LEDs' GND comes only through plated corner holes H1–H4.** The metal hex
+  standoff on each corner, threaded into the plate, carries it to the heatsink plate, so ground
+  the plate (or put a ring terminal from a GND wire under a corner standoff). With
   nylon hardware the LEDs never light. All four holes are tied together on the board.
 * **Reverse polarity:** with the input reversed, each LED sees about −12 V to −29 V,
   which is more than the usual 5 V reverse rating. The current is limited to

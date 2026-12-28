@@ -35,21 +35,23 @@ PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
 OUT = os.path.join(DEV, "fab_mech", "top_cover")
 DOCS = os.path.join(DEV, "docs")
 
-# The cover is held by its own M3 nut on each heatsink stud (H1-H7), at the bottom of a deep
-# counterbore in a boss that hangs from the deck. Under the boss, the board keeps its own
-# DIN 125 washer and M3 nut, so the board clamp stays metal to metal; the boss floor sits on
-# that nut and the cover nut clamps the floor down onto it. PEM FHS-M3-16 studs (16 mm) reach.
+# Each board hole (H1-H7) gets an M3 male-female hex standoff (5.5 AF, 5 mm body, 6 mm male
+# thread) screwed through the board into the tapped plate: it clamps the board on its own, metal
+# to metal, whether the cover is on or not. The cover's boss floor rests on the standoff top and
+# an M3 x 6 socket-head screw with a DIN 125 washer, down a deep counterbore, holds it there.
 WASHER_T = 0.5         # DIN 125 M3 washer: 3.2 x 7.0 x 0.5
-NUT_T = 2.4            # ISO 4032 M3 hex nut, 5.5 AF
-STUD_TOP = 16.0 - 4.7625 - 0.5 - 1.6   # FHS-M3-16 tip above the board top (plate 3/16", shim, PCB): 9.14
-BOARD_NUT_TOP = WASHER_T + NUT_T       # board clamp nut top above the board: 2.9
-BOSS_FLOOR_T = 2.0     # floor between the board nut and the cover nut
-BOSS_FLOOR_Z = BOARD_NUT_TOP + 0.05    # floor underside rests on the board nut (no skirt below it)
-CB_D = 7.6             # counterbore at the floor: cover nut (6.35 AC) and a thin-wall 5.5 mm nut driver (<= 7.4 OD)
+STANDOFF_L = 5.0       # hex standoff body above the board (its male end is below the board top)
+STANDOFF_AF = 5.5
+HEAD_H = 3.0           # ISO 4762 M3 socket head: 5.5 dia x 3.0
+SCREW_L = 6.0          # M3 x 6 socket-head cap screw
+BOARD_NUT_TOP = STANDOFF_L             # board clamp (standoff) top above the board
+BOSS_FLOOR_T = 2.0     # floor between the standoff top and the screw head
+BOSS_FLOOR_Z = BOARD_NUT_TOP + 0.05    # floor underside rests on the standoff (no skirt below it)
+CB_D = 7.6             # counterbore at the floor: DIN 125 washer (7.0) and the 5.5 mm screw head
 BOSS_R = 4.8           # boss radius where it meets the deck: fits the edge strips beside the MAXI terminals
 BOSS_DRAFT = 3.0       # boss outside narrows going down (pull +Z); 3 deg keeps >= 0.8 mm wall at the floor
 BORE_DRAFT = 1.0       # counterbore and stud hole open going up
-COVER_SCREW_CLR = 3.4  # stud clearance through the floor
+COVER_SCREW_CLR = 3.4  # screw clearance through the floor
 SCREW_LAND_R = CB_D / 2 + 0.6          # ribs stay off the counterbore
 DECK_Z = 8.5           # deck underside above the board top: 1.1 mm
                       # over the ATM holder tops (7.4), so the deck laps over the holders
@@ -524,13 +526,15 @@ def main():
     for _, x, y in bosses:      # thread-forming pilots stay straight (screw maker's spec)
         cover = cover.cut(cq.Workplane().workplane(offset=PLATE_TOP - 0.01).center(x, y)
                           .circle(PILOT_D / 2).extrude(PILOT_DEPTH))
-    # counterbored bosses at the studs: a drafted cone from the deck down to the floor, whose
-    # underside rests on the board's nut; the stud hole, then the counterbore from the deck top
-    # down to the floor (cover washer and nut sit in it), both drafted open upward
+    # counterbored bosses at the standoffs: a drafted cone from the deck down to the floor, whose
+    # underside rests on the standoff top; the screw hole, then the counterbore from the deck top
+    # down to the floor (cover washer and screw head sit in it), both drafted open upward
     zt = DECK_Z + DECK_T
     cb_floor = BOSS_FLOOR_Z + BOSS_FLOOR_T
-    nut_top = cb_floor + WASHER_T + NUT_T
-    assert STUD_TOP >= nut_top + 1.0, f"stud tip {STUD_TOP:.2f} only {STUD_TOP - nut_top:.2f} past the cover nut"
+    head_top = cb_floor + WASHER_T + HEAD_H
+    engage = SCREW_L - BOSS_FLOOR_T - WASHER_T
+    assert head_top <= DECK_Z + DECK_T + RIB_H, f"screw head top {head_top:.2f} stands above the rib tops"
+    assert 2.5 <= engage < STANDOFF_L, f"screw takes {engage:.2f} mm of the {STANDOFF_L} mm standoff"
     skin = fuse_all(tapered(outline, PLATE_TOP, H + RIB_H, DRAFT))     # the skirt's outer face carried up
     for x, y in stand:
         bc = Point(x, y).buffer(BOSS_R, 64)
@@ -552,13 +556,14 @@ def main():
         collar = cone(BOSS_R, BOSS_R - RIB_H * td, zt - 0.05, zt + RIB_H).intersect(skin)   # never past the skirt face
         boss = boss.fuse(collar)
         cover = cq.Workplane().add(cover.val().fuse(boss, tol=1e-3).clean())
-        # stud hole and counterbore both open upward from the floor
+        # screw hole and counterbore both open upward from the floor
         hole = cone(COVER_SCREW_CLR / 2 - 0.1 * tc, COVER_SCREW_CLR / 2 + (BOSS_FLOOR_T + 0.1) * tc, zb - 0.1, cb_floor)
         zc = zt + RIB_H + 0.01
         bore = cone(CB_D / 2, CB_D / 2 + (zc - cb_floor) * tc, cb_floor, zc)
         cover = cq.Workplane().add(cover.val().cut(hole.fuse(bore)).clean())
     print(f"counterbored bosses x{len(stand)}: OD {2 * BOSS_R:.1f}, counterbore {CB_D} down to {cb_floor:.2f} mm "
-          f"(deck top {zt:.1f}); cover nut top {nut_top:.2f}, stud tip {STUD_TOP:.2f} ({STUD_TOP - nut_top:.2f} past)")
+          f"(deck top {zt:.1f}); on {STANDOFF_L:.0f} mm hex standoffs, M3 x {SCREW_L:.0f} head top {head_top:.2f}, "
+          f"{engage:.1f} mm thread in the standoff")
     assert cover.val().isValid(), "cover solid is invalid"
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(DOCS, exist_ok=True)

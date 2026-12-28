@@ -4,7 +4,7 @@
 Reads the hole and through-hole pad positions from kicad/fuse_bus.kicad_pcb (run gen_pcb.py
 first) and writes, in board coordinates (origin = board bottom-left = aux origin, +y up):
 
-  fab_mech/heatsink_plate/heatsink_plate.dxf   laser profile: outline, M5 locators, PEM stud holes, pin windows
+  fab_mech/heatsink_plate/heatsink_plate.dxf   laser profile: outline, M5 locators, M3 tap-drill holes, pin windows
   fab_mech/heatsink_plate/heatsink_plate.step  3D plate (3/16" 5052-H32)
   fab_mech/tim_pad/tim_pad.dxf                 0.03" TIM pad outline with the same windows and spacer holes
   docs/heatsink_plate.png                      dimensioned overview with the board outline overlaid
@@ -43,10 +43,10 @@ M5_INSET = 7.0                 # M5 hole centre from the plate corner (x and y)
 LOC_D = 5.1                    # 4-way locator (M5 shoulder / 5 mm dowel)
 LOC_SLOT_FLOAT = 1.0           # slot length = LOC_D + 2 x float, aimed at the round locator
 M5_CLR = 6.0                   # free M5 clearance holes
-PEM_HOLE = 3.0                 # PEM FH/FHS-M3 mounting hole, +0.08/-0 (PEM FH bulletin)
-PEM_PART = "FHS-M3-16"         # PEM flush-head stud, L 16: 11.2 mm above the plate. Shim 0.5 + PCB 1.6 + board
-                               # washer and nut 2.9 + cover boss floor 2.05 + cover washer and nut 2.9 = 9.95,
-                               # leaves ~1.3 mm (2 threads) past the cover nut
+PEM_HOLE = 2.5                 # M3 x 0.5 tap drill, tapped through the plate (7x)
+PEM_PART = "M3 tapped"         # each board hole gets an M3 male-female hex standoff threaded into the plate:
+                               # its 6 mm male end passes shim 0.5 + PCB 1.6 and takes 3.9 mm (~8 threads) of
+                               # the 4.76 mm plate, so it never reaches the heatsink face
 WIN_CLR = 1.5                  # pin window: pad edge to plate edge, all round
 WIN_CLOSE = 1.0                # merge windows closer than 2 x this into one opening
 SHIM_OD = 6.0                  # McMaster 95610A704 nylon washer, M3: ID 3.2, OD 6.0, 0.5-0.7 thick
@@ -109,13 +109,13 @@ def polys(geom):
 from arcfit import ring_wire, poly_face  # noqa: E402,F401
 import arcfit  # noqa: E402
 
-COVER_ON_STANDOFFS = True      # cover held by its own M3 nuts on the clamp studs (in counterbored bosses): no screws through the plate
+COVER_ON_STANDOFFS = True      # cover screwed into the tops of the board-clamp hex standoffs (in counterbored bosses): no screws through the plate
 
 
 def cover_screws(w, h):
     """Top cover screw positions: M3 x 12 flat-head thread-forming screws (McMaster 95893A192) up
     through countersinks in the plate, outboard of the PCB, into bosses in the cover. None when the
-    cover is held on the clamp studs themselves (an M3 nut in each counterbored boss)."""
+    cover is screwed into the tops of the board-clamp hex standoffs (in counterbored bosses)."""
     if COVER_ON_STANDOFFS:
         return []
     out, n = [], 1
@@ -193,8 +193,8 @@ def main():
         msp.add_circle((x, y), COVER_CLR / 2, dxfattribs={"layer": "CSK_M3"})
     dxf_poly(msp, win, "CUT")
     msp.add_lwpolyline([(0, 0), (w, 0), (w, h), (0, h)], close=True, dxfattribs={"layer": "BOARD_REF"})
-    msp.add_text(f"5052-H32 3/16in ({PLATE_T:.2f} mm). PEM_M3 layer: {PEM_HOLE} +0.08/-0 mm holes for {PEM_PART} (7x), "
-                 "heads flush on the heatsink face, studs up. Size these holes to tolerance (ream if needed), no deburr. "
+    msp.add_text(f"5052-H32 3/16in ({PLATE_T:.2f} mm). PEM_M3 layer: {PEM_HOLE} mm drill thru, tap M3x0.5-6H thru (7x), "
+                 "light chamfer both sides; the heatsink face stays flat (nothing protrudes). "
                  f"CSK_M3 layer: {COVER_CLR} mm thru ({len(cover)}x), then 90 deg countersink to {COVER_CSK} mm on the heatsink face "
                  "for M3 flat-head plastites into the top cover. Deburr all pin windows. BOARD_REF = PCB outline, do not cut.",
                  height=2.5, dxfattribs={"layer": "NOTES"}).set_placement((ext[0], ext[1] - 6))
@@ -268,7 +268,7 @@ def main():
     ax.text(w / 2, h + 3, f"PCB outline {w:.2f} x {h:.2f}", ha="center", fontsize=7, color="#2a7")
     X0, Y0, X1, Y1 = ext
     ax.text((X0 + X1) / 2, Y0 - 6, f"Plate {X1 - X0:.2f} x {Y1 - Y0:.2f} x {PLATE_T:.2f} (3/16\") 5052-H32, "
-            f"cover is held on the M3 studs (nuts in its counterbores). Origin = PCB bottom-left.", ha="center", fontsize=7)
+            f"board clamped by M3 hex standoffs in the tapped holes, cover screwed to their tops. Origin = PCB bottom-left.", ha="center", fontsize=7)
     ax.set_aspect("equal")
     ax.set_xlim(X0 - 4, X1 + 4)
     ax.set_ylim(Y0 - 10, Y1 + 6)
@@ -280,7 +280,7 @@ def main():
           f"({100 * win.area / area_board:.1f}% of board), {len(polys(win))} openings")
     print(f"TIM {tim.area:.0f} mm2, compression {TIM_T:.2f} -> {TIM_T_COMP} mm "
           f"({100 * (TIM_T - TIM_T_COMP) / TIM_T:.0f}%)")
-    print("PEM studs at", [(r, round(x, 2), round(y, 2)) for r, x, y in screws])
+    print("M3 tapped holes at", [(r, round(x, 2), round(y, 2)) for r, x, y in screws])
     print("locator", [round(v, 2) for v in loc], "slot centre", [round(v, 2) for v in sc],
           "clearance", [[round(v, 2) for v in c] for c in clr])
 

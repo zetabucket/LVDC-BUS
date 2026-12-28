@@ -489,7 +489,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461403.317199074
+2461403.813865741
   9
 $TDUCREATE
  40
@@ -497,7 +497,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461403.317210648
+2461403.813877315
   9
 $TDUUPDATE
  40
@@ -929,11 +929,11 @@ $PSTYLEMODE
   9
 $FINGERPRINTGUID
   2
-{C7390500-28BA-4E20-BC5B-086502B5F0B9}
+{8CD8B437-7D27-4C55-96B2-7C0F5E30FE83}
   9
 $VERSIONGUID
   2
-{0253F862-0ED6-4B77-A304-0BBC2DD54E2B}
+{B0C4CCC5-56C1-4326-B1A0-C3AFD3907288}
   9
 $EXTNAMES
 290
@@ -6183,7 +6183,7 @@ AcDbCircle
  30
 0.0
  40
-1.5
+1.25
   0
 CIRCLE
   5
@@ -6203,7 +6203,7 @@ AcDbCircle
  30
 0.0
  40
-1.5
+1.25
   0
 CIRCLE
   5
@@ -6223,7 +6223,7 @@ AcDbCircle
  30
 0.0
  40
-1.5
+1.25
   0
 CIRCLE
   5
@@ -6243,7 +6243,7 @@ AcDbCircle
  30
 0.0
  40
-1.5
+1.25
   0
 CIRCLE
   5
@@ -6263,7 +6263,7 @@ AcDbCircle
  30
 0.0
  40
-1.5
+1.25
   0
 CIRCLE
   5
@@ -6283,7 +6283,7 @@ AcDbCircle
  30
 0.0
  40
-1.5
+1.25
   0
 CIRCLE
   5
@@ -6303,7 +6303,7 @@ AcDbCircle
  30
 0.0
  40
-1.5
+1.25
   0
 ARC
   5
@@ -17297,7 +17297,7 @@ AcDbText
  40
 2.5
   1
-5052-H32 3/16in (4.76 mm). PEM_M3 layer: 3.0 +0.08/-0 mm holes for FHS-M3-16 (7x), heads flush on the heatsink face, studs up. Size these holes to tolerance (ream if needed), no deburr. CSK_M3 layer: 3.4 mm thru (0x), then 90 deg countersink to 6.3 mm on the heatsink face for M3 flat-head plastites into the top cover. Deburr all pin windows. BOARD_REF = PCB outline, do not cut.
+5052-H32 3/16in (4.76 mm). PEM_M3 layer: 2.5 mm drill thru, tap M3x0.5-6H thru (7x), light chamfer both sides; the heatsink face stays flat (nothing protrudes). CSK_M3 layer: 3.4 mm thru (0x), then 90 deg countersink to 6.3 mm on the heatsink face for M3 flat-head plastites into the top cover. Deburr all pin windows. BOARD_REF = PCB outline, do not cut.
  11
 -12.998988849996188
  21
@@ -18409,7 +18409,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-28T07:36:46.332589+00:00
+1.4.5 @ 2026-12-28T19:31:58.212255+00:00
   0
 VISUALSTYLE
   5
@@ -19121,7 +19121,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-28T07:36:47.562624+00:00
+1.4.5 @ 2026-12-28T19:31:59.356314+00:00
   0
 ENDSEC
   0

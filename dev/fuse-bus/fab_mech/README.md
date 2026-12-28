@@ -15,21 +15,21 @@ sizes and radii directly. `tools/arcfit.py` rebuilds them from the 2D outlines.
 
 | Folder | Part | Qty | Material / process | Files |
 |---|---|---|---|---|
-| `heatsink_plate/` | Heatsink and mounting plate | 1 | 3/16" (4.76 mm) 5052-H32, laser cut. Secondary op: press in 7x PEM studs | `heatsink_plate.step`, `heatsink_plate.dxf` |
+| `heatsink_plate/` | Heatsink and mounting plate | 1 | 3/16" (4.76 mm) 5052-H32, laser cut. Secondary op: drill 2.5 and tap 7x M3 through | `heatsink_plate.step`, `heatsink_plate.dxf` |
 | `tim_pad/` | Thermal pad | 1 | 0.03" (0.76 mm) gap pad, die or knife cut. Compresses to 0.5 mm at the shims | `tim_pad.step`, `tim_pad.dxf` |
 | `top_cover/` | Top cover | 1 | Clear PETG or PC, printed or moulded. 5° draft on the walls, pull +Z | `top_cover.step`, `top_cover.stl` |
 | `assembly/` | Full assembly | - | `snbussy_assembly.step` is the whole unit in position (board bottom at z = 0): the PCBA with KiCad's colours and one node per reference designator, the TIM (compressed to 0.5 mm), plate, cover and all the hardware below. `pcba.step` is KiCad's board export on its own | `snbussy_assembly.step`, `pcba.step` |
 
 ## Bought hardware
 These are in the assembly STEP, modelled to catalogue dimensions without threads. One set per
-clamp stud, at H1-H7.
+board hole, at H1-H7.
 
 | Item | Qty | Part |
 |---|---|---|
-| PEM FHS-M3-16 flush-head stud, 18-8 (16 mm long) | 7 | PEM FHS-M3-16 (McMaster number still to confirm) |
+| M3 male-female hex standoff, 5.5 AF, 5 mm body, 6 mm male thread, steel or brass (board clamp) | 7 | any M3 x 5 + 6 M-F hex standoff (part number still to confirm) |
 | M3 nylon washer, 3.2 ID x 6.0 OD x 0.5-0.7 (TIM stop and isolator) | 7 | McMaster 95610A704 |
-| DIN 125 M3 washer, 3.2 x 7.0 x 0.5, 18-8 (board clamp and cover clamp) | 14 | any DIN 125 / ISO 7089 M3 |
-| ISO 4032 M3 hex nut, 5.5 AF, 18-8 (board clamp and cover clamp) | 14 | any ISO 4032 M3 |
+| DIN 125 M3 washer, 3.2 x 7.0 x 0.5, 18-8 (under each cover screw) | 7 | any DIN 125 / ISO 7089 M3 |
+| ISO 4762 M3 x 6 socket-head cap screw, 18-8 (cover) | 7 | any ISO 4762 / DIN 912 M3 x 6 |
 
 The washer's thickness band (0.5-0.7) sets the TIM gap: 34-8 % compression of a 0.76 mm pad. Nylon creeps under clamp load; for a tighter, creep-free stop, cut 0.5 mm G-10/FR4 or PEI shims.
 
@@ -39,21 +39,21 @@ The washer's thickness band (0.5-0.7) sets the TIM gap: 34-8 % compression of a 
   - bottom-left: 5.1 mm round, 4-way locator
   - top-right: 5.1 x 7.1 mm slot aimed at the round hole, 2-way locator
   - top-left, bottom-right: 6.0 mm clearance
-- Board fixing: PEM FHS-M3-16 flush-head studs at H1-H7, heads flush on the heatsink face, 11.2 mm protruding up. Board goes over the studs, then a DIN 125 washer and an M3 nut clamp it (steel on the H1-H4 ground pads, which carries the LED ground to the plate). Hole tolerance is +0.08/-0: ream if the laser can't hold it, and don't deburr (PEM instruction).
-- DXF layers: CUT = cut through; PEM_M3 = 3.0 +0.08/-0 holes for the studs (7x); BOARD_REF = PCB outline, do not cut. No countersinks: nothing screws through the plate.
+- Board fixing: 7x M3 x 0.5 tapped through holes at H1-H7 (2.5 mm drill). An M3 male-female hex standoff screws through each board hole into the plate and clamps the board with its hex face (steel or brass on the H1-H4 ground pads, which carries the LED ground to the plate). Its 6 mm male end takes 3.9 mm (about 8 threads) of the plate and stops 0.9 mm short of the heatsink face, so that face stays flat. Torque about 0.5 N·m: 5052 threads take roughly twice the preload that gives.
+- DXF layers: CUT = cut through; PEM_M3 = 2.5 mm tap-drill holes, tap M3 x 0.5 through (7x); BOARD_REF = PCB outline, do not cut. No countersinks: nothing screws through the plate from below.
 - Windows under every through-hole pin (F1-F8, J1-J11): pad edge + 1.5 mm, merged where closer than 2 mm.
 
-## Stack at each stud
-plate / 0.5 mm nylon washer (isolator) / TIM 0.76 mm compressed to 0.5 mm (34 %) / PCB / DIN 125 washer + M3 nut (board clamp, top at 2.9 mm above the board) / cover boss floor (2.0 mm, resting on that nut) / DIN 125 washer + M3 nut (cover clamp, top at 7.85 mm). The stud tip ends at 9.14 mm, about 2 threads past the cover nut and under the deck top (9.5 mm). The nylon washers are the TIM compression stop.
+## Stack at each board hole
+plate (tapped) / 0.5 mm nylon washer (isolator) / TIM 0.76 mm compressed to 0.5 mm (34 %) / PCB / M3 hex standoff (board clamp, 5 mm, top at 5.0 mm above the board) / cover boss floor (2.0 mm, resting on the standoff) / DIN 125 washer + M3 x 6 socket-head screw (3.5 mm into the standoff, head top at 10.55 mm, under the rib tops at 11.5 mm). The board stays clamped with the cover off. The nylon washers are the TIM compression stop.
 
 ## Electrical isolation
-The PCB back copper and the thermal vias are the +12 V bus. The plate is normally chassis ground. The TIM must be an electrically insulating gap pad, and no pin tail or solder fillet may reach the plate. Check every window after assembly and hipot / megger the bus to the plate before power-up. H5, H6 and H7 sit in the +12 V pour with 12 mm copper-free rings: keep to the 7 mm washers.
+The PCB back copper and the thermal vias are the +12 V bus. The plate is normally chassis ground. The TIM must be an electrically insulating gap pad, and no pin tail or solder fillet may reach the plate. Check every window after assembly and hipot / megger the bus to the plate before power-up. H5, H6 and H7 sit in the +12 V pour with 12 mm copper-free rings: the standoff hex (6.35 mm across corners) stays well inside them.
 
 ## Top cover
 - Printed in clear PETG or polycarbonate so the blue LEDs and the silkscreen show through. 1.0 mm deck with its underside 8.5 mm above the board (1.1 mm over the ATM holder tops), 1.0 mm skirt standing on the plate 0.8 mm off the PCB edge, R2.6 corners. Footprint about 142.6 x 172.2 mm.
 - Ribs on the deck top, 1.0 mm wide x 2.0 mm tall, 5° draft: a 16 mm grid both ways, a rim rib on every opening that carries the opening's own wall straight up, and one round the deck edge that carries the skirt's outer face straight up, so there are no ledges. Each boss has a collar up to the rib tops, so the counterbore starts flush.
 - Every face of the cover is drafted for a +Z pull: 5° on the skirt, curtains, openings and ribs, 3° on the boss outsides, 1° in the counterbores and stud holes.
-- Held on the seven clamp studs, no screws through the plate and no bosses outboard of the board. At each stud a boss hangs from the deck as a 3° cone (9.6 mm where it meets the deck) down to a 2.0 mm floor that rests directly on the board's M3 nut. A 7.6 mm counterbore (opening 1° going up) runs from the deck top down to the floor. The cover's washer and nut go down the counterbore: use a thin-wall 5.5 mm nut driver or socket, 7.4 mm OD at most.
+- Screwed to the seven board-clamp standoffs, no screws through the plate and no bosses outboard of the board. At each standoff a boss hangs from the deck as a 3° cone (9.6 mm where it meets the deck) down to a 2.0 mm floor that rests directly on the standoff top. A 7.6 mm counterbore (opening 1° going up) runs from the rib tops down to the floor, with a collar flush with the ribs. The washer and M3 x 6 socket-head screw go down the counterbore: a 2.5 mm hex key reaches them.
 - One stepped opening over J1 and the high-current column (J6-J11, both MIDI fuses and their nuts), curtained all round: a 1.2 mm wall hangs from the deck down to 0.3 mm off the board (thinner than any loose washer or nut), so hardware dropped at the terminals can't slide into the cavity and bridge parts under the deck.
 - At each end of that column the output stud (J8 top, J11 bottom) gets an 18.5 mm wide run-out to the cover edge, cut down to a 7.5 mm sill (just under the 8 mm stud top), so a ring lug and its cable leave along the column without touching the cover. The skirt below the sill keeps the strip right of the column tied to the rest of the cover.
 - A viewing window over the silkscreen block (ratings, logo, version) between H5 and H7, with the same curtain wall down to the board.
