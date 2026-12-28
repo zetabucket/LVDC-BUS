@@ -152,6 +152,8 @@ def samzo_m5():
         for sy in (-1, 1):
             oval_pad(fp, 1, sx * L.M5_LEG_DX / 2, sy * L.M5_LEG_DY / 2,
                      (L.M5_DRILL, L.M5_DRILL), L.M5_PAD)
+    for p in fp.Pads():
+        p.SetDrillShape(pcbnew.PAD_DRILL_SHAPE_CIRCLE)       # round holes, not zero-length slots
     w, d = L.M5_BODY[0] / 2, L.M5_BODY[1] / 2
     rect(fp, pcbnew.F_Fab, -w, -d, w, d, 0.1)
     pw = L.M5_LEG_DX / 2 + L.M5_PAD[0] / 2
