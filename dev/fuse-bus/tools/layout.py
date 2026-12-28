@@ -208,20 +208,31 @@ INPUT_BODY_X = INPUT_X - max(TM_D / 2, INPUT_HALF_X)  # inboard face
 # last holder's bus pads stay >= 2 mm inside the GND ring (pitch 5.6 vs the 5.0 terminal).
 ATM_HOLD_PITCH = 5.6
 ATM_HOLD_X = [ATM_COL0 + i * ATM_HOLD_PITCH for i in range(10)]
-# DC-DC / charger input strip on the left edge, outboard of the MAXI holders. The DC-DC or
-# charger cable lands on J8, an M8 terminal like J1 (so cable loads go into a 300 A strap,
-# not the small M5 terminals), on the isolated /DCDC_IN pour. That pour carries it to J7 (M5,
-# the MIDI fuse's input end); the fuse's output end sits on J6 (M5, +12 V bus). J6 above the
-# bus line, J7 below, MIDI_PITCH apart, terminals turned 90 deg (legs 5.0 across x, 10.1 along
-# y). J8 sits outboard of the fuse, centred on the bus line. The board grows to the left
-# (negative x in the inner frame), so everything else keeps its coordinates.
-# The top cover opens over the fuse and J8 together, with a curtain wall all round (like J1).
-# Between the first MAXI column's fuse body and the MIDI fuse: 1.0 MAXI opening clearance +
-# 2.5 deck web + 1.2 curtain + 0.65 draft run-in + 1.0 opening clearance, so the MAXI
-# openings and the curtained one stay apart.
-MIDI_X = MAXI_X[0] - K3555_FUSE_W / 2 - (1.0 + 2.5 + 1.2 + 0.65 + 1.0) - MIDI_W / 2
-DCDC_M8_X = MIDI_X - MIDI_W / 2 - 2.0 - INPUT_HALF_X   # J8 pads 2.0 mm off the fuse body
-LEFT_X = DCDC_M8_X - INPUT_HALF_X - 0.8   # inner frame's left line: J8 pads 0.8 inside it
+# Two high-current outputs on the left edge, outboard of the MAXI holders, stacked in one
+# column: top channel HC1 = J8 (M8 cable terminal) / J7 (M5, fuse load end) / F29 (MIDI) /
+# J6 (M5, fuse bus end), and the bottom channel HC2 mirrors it (J11 / J10 / F30 / J9). The two
+# bus studs sit either side of the bus line, so the bus feeds both fuses straight out of the
+# MAXI bus. Cable loads go into the 300 A M8 straps, never into the small M5 fuse studs.
+# Terminals: M5s turned 90 deg (legs along y), M8s at 0 deg (6 tabs in two rows along y).
+# The board grows to the left (negative x in the inner frame), so everything else keeps its
+# coordinates. The top cover opens over the whole column with a curtain wall (like J1).
+# Between a curtained opening and a plain one (MAXI fuses, J2/J3) there is room for: 1.0
+# opening clearance + 2.5 deck web + 1.2 curtain + 0.65 draft run-in + 1.0 clearance.
+CURTAIN_GAP_TO_OPENING = 1.0 + 2.5 + 1.2 + 0.65 + 1.0
+MIDI_X = MAXI_X[0] - K3555_FUSE_W / 2 - CURTAIN_GAP_TO_OPENING - MIDI_W / 2
+HC_BUS_DY = M5_HALF_Y + 0.55          # bus studs either side of the bus line, pads 1.1 apart
+HC_BUS_Y = (Y_C - HC_BUS_DY, Y_C + HC_BUS_DY)                       # J6, J9 (+12 V)
+HC_LOAD_Y = (Y_C - HC_BUS_DY - MIDI_PITCH, Y_C + HC_BUS_DY + MIDI_PITCH)   # J7, J10
+HC_FUSE_Y = (Y_C - HC_BUS_DY - MIDI_PITCH / 2, Y_C + HC_BUS_DY + MIDI_PITCH / 2)  # F29, F30
+M8_HALF_X = TM_ROW / 2 + TM_PAD[0] / 2   # M8 at 0 deg: pad extent across (x) 14.7
+M8_HALF_Y = TM_PITCH + TM_PAD[1] / 2     # along (y) 11.83
+HC_M8_Y = (HC_LOAD_Y[0] - M5_HALF_Y - 0.8 - M8_HALF_Y, HC_LOAD_Y[1] + M5_HALF_Y + 0.8 + M8_HALF_Y)  # J8, J11
+# the M8s sit beside J2 / J3 (which reach x = 4.82): body far enough left for the deck web
+J2_LEFT = MAXI_POLE_X[0] - KF_MID - KF_LEFT
+HC_M8_X = J2_LEFT - CURTAIN_GAP_TO_OPENING - TM_W / 2
+# board edge: the corner clamp nuts (H1 / H4) stay 6.5 mm (nut 4.0 + guard 2.5) outside the
+# opening, which runs 1.65 mm past the M8 body
+LEFT_X = HC_M8_X - TM_W / 2 - 1.65 - 6.5
 BOARD_W = CORE_W
 GND_X_LEFT = LEFT_X + RING_OUT
 GND_X_RIGHT = BOARD_W - RING_OUT
@@ -229,14 +240,10 @@ OUTER_W = BOARD_W - LEFT_X + 2 * MARGIN
 OUTER_H = BOARD_H + 2 * MARGIN
 GND_X_MID = MAXI_TERM_R_BOT + 0.3                       # jog between the two terminals
 
-# Left-edge clamp screws H6 / H8 flank the MIDI fuse (a single mid-height one would sit
-# under it): each flange nut stays 6.5 mm (nut 4.0 + cover guard 2.5) outside the cover's
-# opening round the fuse (fuse end + 1.0 clearance + 0.65 curtain draft run-in), so the
-# chassis-GND nuts stay covered. H7 stays at mid-height on the right edge.
-LEFT_HOLE_DY = MIDI_L / 2 + 1.0 + 0.65 + 4.0 + 2.5 + 0.5
-EDGE_HOLES_L = [(LEFT_X + HOLE_C, Y_C - LEFT_HOLE_DY), (LEFT_X + HOLE_C, Y_C + LEFT_HOLE_DY)]
+# No mid-height clamp screw on the left edge: the high-current column fills it, and a
+# chassis-GND nut there would sit open in the cover beside the +12 V studs. H7 stays at
+# mid-height on the right edge.
 EDGE_HOLE_R = (BOARD_W - HOLE_C, Y_C)
-MIDI_Y = (Y_C - MIDI_PITCH / 2, Y_C + MIDI_PITCH / 2)   # J6 (bus), J7 (isolated)
 CENTER_HOLE = (MAXI_X[3] + K3555_FUSE_W / 2 + H5_KEEP_R + 0.4, Y_C)
 
 

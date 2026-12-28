@@ -27,7 +27,8 @@ INPUT_WINS = []        # openings with a curtain wall: J1's (with the silkscreen
 FOOTPRINTS = []
 J1_XY = None
 MIDI_XY = None
-DCDC_M8_XY = None
+HC_FUSES = []
+HC_M8S = []
 DEV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
 OUT = os.path.join(DEV, "fab_mech", "top_cover")
@@ -78,11 +79,13 @@ def board():
     # silkscreen block left of J1 (logo, version, ratings): a viewing window goes over it
     global SILK_WIN, J1_XY, MIDI_XY
     J1_XY = j1x, j1y = xy(b.FindFootprintByReference("J1").GetPosition())
-    f = b.FindFootprintByReference("F29")          # the MIDI fuse on its two M5 studs
-    MIDI_XY = xy(f.GetPosition()) if f else None
-    global DCDC_M8_XY
-    j8 = b.FindFootprintByReference("J8")          # the DC-DC / charger M8 terminal beside it
-    DCDC_M8_XY = xy(j8.GetPosition()) if j8 else None
+    # high-current outputs: the MIDI fuses on their M5 studs and the M8 cable terminals beside them
+    global HC_FUSES, HC_M8S, MIDI_XY
+    HC_FUSES = [xy(f.GetPosition()) for f in b.GetFootprints()
+                if "Littelfuse_MIDI" in str(f.GetFPID().GetLibItemName())]
+    HC_M8S = [xy(f.GetPosition()) for f in b.GetFootprints()
+              if "TM86260206" in str(f.GetFPID().GetLibItemName()) and f.GetReference() != "J1"]
+    MIDI_XY = HC_FUSES[0] if HC_FUSES else None
     items = list(b.GetDrawings())
     for fp in b.GetFootprints():
         items += list(fp.GraphicalItems())
@@ -167,7 +170,7 @@ def main():
         if y0 < EDGE_RUN:
             ext.append(box(x0, -big, x1, y1))
     holes = unary_union([c.buffer(CUT_CLR, join_style=2) for c in cuts])
-    inputs = [p for p in (J1_XY, MIDI_XY) if p is not None]
+    inputs = [p for p in [J1_XY] + HC_FUSES if p is not None]
 
     def is_input(c, p=None):
         return any(c.buffer(CUT_CLR).contains(Point(q)) for q in ([p] if p else inputs))
@@ -177,21 +180,17 @@ def main():
     run_in = (DECK_Z - CURTAIN_GAP) * math.tan(math.radians(DRAFT))
     mcut = None
     if MIDI_XY is not None:
-        # DC-DC / charger input: one plain rectangle over the MIDI fuse, its screws, both M5
-        # studs and the J8 M8 terminal, curtained like J1's so a dropped M5 nut or washer can't get under the deck
+        # high-current outputs: one plain rectangle over both MIDI fuses, their screws, the M5
+        # studs and the two M8 terminals, curtained like J1's so a dropped M5 nut or washer can't get under the deck
         import layout as L
-        mx, my = MIDI_XY                                     # fuse runs along y on the board
-        fbox = box(mx - L.MIDI_W / 2 + 0.5, my - L.MIDI_L / 2 + 0.5,
-                   mx + L.MIDI_W / 2 - 0.5, my + L.MIDI_L / 2 - 0.5)
-        boxes = [fbox]
-        if DCDC_M8_XY is not None:                          # J8 shares the opening
-            jx, jy = DCDC_M8_XY
-            boxes.append(box(jx - L.INPUT_HALF_X + 0.5, jy - L.INPUT_HALF_Y + 0.5,
-                             jx + L.INPUT_HALF_X - 0.5, jy + L.INPUT_HALF_Y - 0.5))
-        # fuse, screws, washers, studs and J8
+        boxes = [box(mx - L.MIDI_W / 2 + 0.5, my - L.MIDI_L / 2 + 0.5,          # fuses run along y
+                     mx + L.MIDI_W / 2 - 0.5, my + L.MIDI_L / 2 - 0.5) for mx, my in HC_FUSES]
+        boxes += [box(jx - L.M8_HALF_X + 0.5, jy - L.M8_HALF_Y + 0.5,
+                      jx + L.M8_HALF_X - 0.5, jy + L.M8_HALF_Y - 0.5) for jx, jy in HC_M8S]
+        # fuses, screws, washers, M5 studs and M8 terminals
         mparts = [f for f in FOOTPRINTS if any(f.intersects(g) for g in boxes)]
         mcut = unary_union([f.buffer(CUT_CLR + run_in, join_style=2) for f in mparts]).envelope
-        print(f"MIDI fuse window {mcut.bounds[2] - mcut.bounds[0]:.1f} x {mcut.bounds[3] - mcut.bounds[1]:.1f} mm")
+        print(f"high-current output window {mcut.bounds[2] - mcut.bounds[0]:.1f} x {mcut.bounds[3] - mcut.bounds[1]:.1f} mm")
     others = unary_union([c for c in cuts if not is_input(c) and not (mcut and c.within(mcut))])
     import gen_plate
     nuts = unary_union([Point(x, y).buffer(NUT_FLANGE / 2 + NUT_GUARD, 32) for _, x, y in

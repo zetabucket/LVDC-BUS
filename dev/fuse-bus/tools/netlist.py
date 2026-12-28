@@ -7,7 +7,7 @@ ROOT_UUID = str(uuid.uuid5(NS, "root-sheet"))
 
 BUS = "+12V"
 GND = "GND"
-DCDC = "/DCDC_IN"     # isolated M5 stud: DC-DC / charger ring lug and the MIDI fuse input end
+HC = ("/HC1", "/HC2")   # high-current outputs: MIDI fuse load end and its M8 cable terminal
 
 R_VALUE = "15k"
 LED_VALUE = "Blue 0402 (XL-1005UBC)"
@@ -45,24 +45,26 @@ def components():
                       footprint="FuseBus:XFCN_TM86260206-2000_M8",
                       symbol="Connector_Generic:Conn_01x02",
                       pins={"1": BUS, "2": BUS}, mpn="XFCN TM86260206-2000"))
-    # DC-DC / charger input through a MIDI fuse: the cable lands on J8 (M8), the /DCDC_IN pour
-    # carries it to J7 (fuse input end), and J6 (fuse output end) is on the bus. F29 is the user-fitted fuse: outline and
-    # 3D body only, no pads, not in the BOM or CPL.
-    comps.append(dict(ref="J6", value="91165401D5 M5 (MIDI OUT, +12V)",
-                      footprint="FuseBus:SAMZO_91165401D5_M5",
-                      symbol="Connector_Generic:Conn_01x01",
-                      pins={"1": BUS}, mpn="SAMZO 91165401D5"))
-    comps.append(dict(ref="J8", value="TM86260206-2000 M8 (DCDC/CHG IN)",
-                      footprint="FuseBus:XFCN_TM86260206-2000_M8",
-                      symbol="Connector_Generic:Conn_01x02",
-                      pins={"1": DCDC, "2": DCDC}, mpn="XFCN TM86260206-2000"))
-    comps.append(dict(ref="J7", value="91165401D5 M5 (MIDI IN)",
-                      footprint="FuseBus:SAMZO_91165401D5_M5",
-                      symbol="Connector_Generic:Conn_01x01",
-                      pins={"1": DCDC}, mpn="SAMZO 91165401D5"))
-    comps.append(dict(ref="F29", value="MIDI 498 <=60A (user fitted)",
-                      footprint="FuseBus:Littelfuse_MIDI_498",
-                      symbol="Device:Fuse", pins={}, mpn="-", fitted=False))
+    # Two high-current outputs, each bus -> M5 stud -> MIDI fuse -> M5 stud -> pour -> M8
+    # cable terminal. F29 / F30 are the user-fitted fuses: outline and 3D body only, no pads,
+    # not in the BOM or CPL.
+    for k, (jb, jl, jm, f) in enumerate((("J6", "J7", "J8", "F29"), ("J9", "J10", "J11", "F30"))):
+        out = HC[k]
+        comps.append(dict(ref=jb, value=f"91165401D5 M5 (HC{k + 1} fuse, +12V)",
+                          footprint="FuseBus:SAMZO_91165401D5_M5",
+                          symbol="Connector_Generic:Conn_01x01",
+                          pins={"1": BUS}, mpn="SAMZO 91165401D5"))
+        comps.append(dict(ref=jl, value=f"91165401D5 M5 (HC{k + 1} fuse, load)",
+                          footprint="FuseBus:SAMZO_91165401D5_M5",
+                          symbol="Connector_Generic:Conn_01x01",
+                          pins={"1": out}, mpn="SAMZO 91165401D5"))
+        comps.append(dict(ref=jm, value=f"TM86260206-2000 M8 (HC{k + 1} OUT)",
+                          footprint="FuseBus:XFCN_TM86260206-2000_M8",
+                          symbol="Connector_Generic:Conn_01x02",
+                          pins={"1": out, "2": out}, mpn="XFCN TM86260206-2000"))
+        comps.append(dict(ref=f, value=f"HC{k + 1} MIDI 498 <=60A (user fitted)",
+                          footprint="FuseBus:Littelfuse_MIDI_498",
+                          symbol="Device:Fuse", pins={}, mpn="-", fitted=False))
     term = {"J2": ("KF207RB-10.16-4P", "Kefa_KF207RB-10.16-4P", 4, "Conn_01x04", "Kefa"),
             "J3": ("KF207RB-10.16-4P", "Kefa_KF207RB-10.16-4P", 4, "Conn_01x04", "Kefa"),
             "J4": ("DB252-5.0-10P-BK", "Dorabo_DB252-5.0-10P", 10, "Conn_01x10", "Dorabo"),
@@ -95,7 +97,7 @@ def components():
     for k in range(1, 5):
         comps.append(dict(ref=f"H{k}", value="M3 GND", footprint="FuseBus:MountingHole_3.2mm_M3_Pad7.6",
                           symbol="Mechanical:MountingHole_Pad", pins={"1": GND}, mpn="-"))
-    for ref in ("H5", "H6", "H7", "H8"):   # H5 centre; H6/H8 left edge either side of the MIDI fuse, H7 right edge
+    for ref in ("H5", "H7"):   # H5 centre, H7 right edge (no H6: the high-current column fills the left edge)
         comps.append(dict(ref=ref, value="M3", footprint="FuseBus:MountingHole_3.2mm_M3",
                           symbol="Mechanical:MountingHole", pins={}, mpn="-"))
     for c in comps:

@@ -15,19 +15,19 @@ sizes and radii directly. `tools/arcfit.py` rebuilds them from the 2D outlines.
 
 | Folder | Part | Qty | Material / process | Files |
 |---|---|---|---|---|
-| `heatsink_plate/` | Heatsink and mounting plate | 1 | 3/16" (4.76 mm) 5052-H32, laser cut. Secondary ops: 6x 90° countersinks to 6.3 mm on the heatsink face, press in 8x PEM studs | `heatsink_plate.step`, `heatsink_plate.dxf` |
+| `heatsink_plate/` | Heatsink and mounting plate | 1 | 3/16" (4.76 mm) 5052-H32, laser cut. Secondary ops: 6x 90° countersinks to 6.3 mm on the heatsink face, press in 6x PEM studs | `heatsink_plate.step`, `heatsink_plate.dxf` |
 | `tim_pad/` | Thermal pad | 1 | 0.03" (0.76 mm) gap pad, die or knife cut. Compresses to 0.5 mm at the shims | `tim_pad.step`, `tim_pad.dxf` |
 | `top_cover/` | Top cover | 1 | Clear PETG or PC, printed or moulded. 5° draft, pull +Z | `top_cover.step`, `top_cover.stl` |
-| `assembly/` | Full assembly | - | `snbussy_assembly.step` is the whole unit in position (board bottom at z = 0): the PCBA with KiCad's colours and one node per reference designator, the TIM (compressed to 0.5 mm), plate, cover, 8 PEM studs, 8 nylon washers, 8 flange nuts and 6 cover screws. `pcba.step` is KiCad's board export on its own | `snbussy_assembly.step`, `pcba.step` |
+| `assembly/` | Full assembly | - | `snbussy_assembly.step` is the whole unit in position (board bottom at z = 0): the PCBA with KiCad's colours and one node per reference designator, the TIM (compressed to 0.5 mm), plate, cover, 6 PEM studs, 6 nylon washers, 6 flange nuts and 6 cover screws. `pcba.step` is KiCad's board export on its own | `snbussy_assembly.step`, `pcba.step` |
 
 ## Bought hardware (McMaster-Carr)
 These are in the assembly STEP, modelled to catalogue dimensions without threads.
 
 | Item | Qty | McMaster |
 |---|---|---|
-| PEM FHS-M3-12 flush-head stud, 18-8 | 8 | 93580A698 |
-| M3 flange nut, 18-8, plain flange | 8 | 93033A107 |
-| M3 nylon washer, 3.2 ID x 6.0 OD x 0.5-0.7 (TIM stop and isolator) | 8 | 95610A704 |
+| PEM FHS-M3-12 flush-head stud, 18-8 | 6 | 93580A698 |
+| M3 flange nut, 18-8, plain flange | 6 | 93033A107 |
+| M3 nylon washer, 3.2 ID x 6.0 OD x 0.5-0.7 (TIM stop and isolator) | 6 | 95610A704 |
 | M3 x 12 Torx flat-head thread-forming screw for plastic, 18-8 (cover) | 6 | 95893A192 |
 
 McMaster's own STEP models for these can be downloaded from each part's page.
@@ -35,13 +35,13 @@ McMaster's own STEP models for these can be downloaded from each part's page.
 The washer's thickness band (0.5-0.7) sets the TIM gap: 34-8 % compression of a 0.76 mm pad. Nylon creeps under clamp load; for a tighter, creep-free stop, cut 0.5 mm G-10/FR4 or PEI shims.
 
 ## Heatsink plate
-- 5052-H32, 3/16" (4.76 mm), 186.91 x 182.90 mm overall. The body is the top cover's rounded-rectangle footprint plus 1 mm: 2.8 mm past the PCB edge top and bottom, and straight sides 11 mm outboard of the PCB edge, running from ear to ear. Straight tapered corner tabs run out to the M5 holes, with R10 fillets where they meet the body and R6 on the outside corners.
+- 5052-H32, 3/16" (4.76 mm), 182.01 x 182.90 mm overall. The body is the top cover's rounded-rectangle footprint plus 1 mm: 2.8 mm past the PCB edge top and bottom, and straight sides 11 mm outboard of the PCB edge, running from ear to ear. Straight tapered corner tabs run out to the M5 holes, with R10 fillets where they meet the body and R6 on the outside corners.
 - M5 mounting, holes 8 mm in from each corner:
   - bottom-left: 5.1 mm round, 4-way locator
   - top-right: 5.1 x 7.1 mm slot aimed at the round hole, 2-way locator
   - top-left, bottom-right: 6.0 mm clearance
-- Board fixing: PEM FHS-M3-12 flush-head studs at H1-H8, heads flush on the heatsink face, 7.2 mm protruding up. Board goes over the studs, M3 flange nut on top (non-serrated, no washer). Serrated flanges would gouge the H1-H4 ground pads. Hole tolerance is +0.08/-0: ream if the laser can't hold it, and don't deburr (PEM instruction).
-- DXF layers: CUT = cut through; PEM_M3 = 3.0 +0.08/-0 holes for the studs (8x); CSK_M3 = 3.4 mm through, then 90 deg countersink to 6.3 mm on the heatsink face (6x, a secondary op after laser); BOARD_REF = PCB outline, do not cut.
+- Board fixing: PEM FHS-M3-12 flush-head studs at H1-H5 and H7, heads flush on the heatsink face, 7.2 mm protruding up. Board goes over the studs, M3 flange nut on top (non-serrated, no washer). Serrated flanges would gouge the H1-H4 ground pads. Hole tolerance is +0.08/-0: ream if the laser can't hold it, and don't deburr (PEM instruction).
+- DXF layers: CUT = cut through; PEM_M3 = 3.0 +0.08/-0 holes for the studs (6x); CSK_M3 = 3.4 mm through, then 90 deg countersink to 6.3 mm on the heatsink face (6x, a secondary op after laser); BOARD_REF = PCB outline, do not cut.
 - Windows under every through-hole pin (F1-F8, J1-J5): pad edge + 1.5 mm, merged where closer than 2 mm.
 
 ## Stack
@@ -56,6 +56,6 @@ The PCB back copper and the thermal vias are the +12 V bus. The plate is normall
 - One rectangular viewing window over J1 and the silkscreen block beside it (ratings, logo, version). The PCB silk block is centred on J1's centre line, so the window is a single clean rectangle. A 1.2 mm wall hangs from the deck all round this window, down to 0.3 mm off the board (thinner than any loose washer or nut), so hardware dropped at the M8 terminal can't slide into the cavity and bridge parts under the deck. Its faces draft with the opening, and it stays at least 0.9 mm from every part body. It keeps a ribbed web to the ATM rows and stays 2.5 mm off the H5 clamp nut's flange, so the nuts stay guarded.
 - Rounded rectangle (R12 corners) matching the plate: the skirt runs 0.8 mm off the PCB edge top and bottom, and out past the cover-screw bosses left and right, with the bosses standing inside the skirt. The R12 corners keep it at least 6 mm from every plate M5 hole centre, the slotted one included, so an M5 socket-head (8.5 head) or a 10 mm washer drops in and a hex key reaches it from above.
 - 5 deg draft (pull +Z) on the skirt inside and out, every deck opening and the bosses. Only the 2.45 mm thread-forming pilots are straight, per the screw maker's spec (use a core pin, or drill them).
-- A second curtained opening over the DC-DC / charger input on the left edge: a plain rectangle over the J8 M8 terminal, the MIDI fuse, its two M5 screws and both M5 terminals, with the same 1.2 mm wall down to 0.3 mm off the board. The H6/H8 clamp nuts sit either side of it, 2.5 mm outside the opening, so they stay covered.
+- A second curtained opening over the high-current output column on the left edge: one plain rectangle over both M8 terminals, both MIDI fuses with their M5 screws, and the four M5 terminals, with the same 1.2 mm wall down to 0.3 mm off the board. It stays 6.5 mm off the H1/H4 corner nuts, so they stay covered.
 - Openings follow every part body that reaches the deck (ATM fuses, MAXI holders, terminals, the M8 input) with 1.0 mm clearance for fuse-puller jaws. The terminal openings run out through the top and bottom edges to keep the wire entries clear.
 - The skirt and six bosses (8.5 mm at the plate, drafting to about 7.5 at the top) stand on the plate outside the PCB. The board has no cover holes.

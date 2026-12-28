@@ -285,11 +285,13 @@ def build():
 
     # ---------------------------------------------------------- terminals
     B.place(comps["J1"], L.INPUT_X, L.Y_C, 90)
-    # MIDI fuse for the DC-DC / charger input: J6 (bus end) above, J7 (isolated) below
-    B.place(comps["J8"], L.DCDC_M8_X, L.Y_C, 90)
-    B.place(comps["J6"], L.MIDI_X, L.MIDI_Y[0], 90)
-    B.place(comps["J7"], L.MIDI_X, L.MIDI_Y[1], 90)
-    B.place(comps["F29"], L.MIDI_X, L.Y_C, 90)
+    # high-current outputs on the left edge: M8 cable terminal / M5 load stud / MIDI fuse / M5
+    # bus stud, top channel then the bottom one mirrored
+    for k, (jb, jl, jm, f) in enumerate((("J6", "J7", "J8", "F29"), ("J9", "J10", "J11", "F30"))):
+        B.place(comps[jb], L.MIDI_X, L.HC_BUS_Y[k], 90)
+        B.place(comps[jl], L.MIDI_X, L.HC_LOAD_Y[k], 90)
+        B.place(comps[f], L.MIDI_X, L.HC_FUSE_Y[k], 90)
+        B.place(comps[jm], L.HC_M8_X, L.HC_M8_Y[k], 0)
     B.place(comps["J2"], L.MAXI_POLE_X[0] - L.KF_MID, L.MAXI_FRONT_Y, 0)
     B.place(comps["J3"], L.MAXI_POLE_X[3] + L.KF_MID, my(L.MAXI_FRONT_Y), 180)
     B.place(comps["J4"], L.ATM_COL_X[0], L.ATM_FRONT_Y, 0)
@@ -309,7 +311,7 @@ def build():
     B.keepout_circle(*L.CENTER_HOLE, L.H5_KEEP_IN, [pcbnew.In1_Cu, pcbnew.In2_Cu])
     # heatsink clamp screws on the left/right edges: +12 V pour pulled back like H5. The GND
     # ring may pass under the washer (screw and heatsink are chassis GND), so tracks are allowed.
-    for ref, pos in (("H6", L.EDGE_HOLES_L[0]), ("H7", L.EDGE_HOLE_R), ("H8", L.EDGE_HOLES_L[1])):
+    for ref, pos in (("H7", L.EDGE_HOLE_R),):
         B.place(comps[ref], *pos, 0)
         B.keepout_circle(*pos, L.H5_KEEP_R, [pcbnew.F_Cu, pcbnew.B_Cu], tracks=False)
         B.keepout_circle(*pos, L.H5_KEEP_IN, [pcbnew.In1_Cu, pcbnew.In2_Cu], tracks=False)
@@ -462,24 +464,22 @@ def build():
     xi = L.INPUT_X + L.INPUT_HALF_X + 1.0     # pour ends just past J1's outboard pads
     B.zone([(xr - 1.0, yi), (xi, yi), (xi, my(yi)), (xr - 1.0, my(yi))],
            N.BUS, priority=1, name="BUS_IN")
-    # J6 (MIDI fuse output end) hangs off BUS_MAXI: the pour runs out left of the first MAXI
-    # column and up round J6, stopping 1.0 mm short of the bus line. Worst case the fuse feeds
-    # 60 A back INTO the bus.
+    # J6 / J9 (the fuses' bus ends) hang off BUS_MAXI: one pour out left of the first MAXI
+    # column round both studs, overlapping the MAXI bus over its full height.
     xo = L.MIDI_X - L.M5_HALF_X - 1.2
-    yt = L.MIDI_Y[0] - L.M5_HALF_Y - 1.0
-    B.zone([(xo, yt), (xm + 1.0, yt), (xm + 1.0, L.Y_C - 1.0), (xo, L.Y_C - 1.0)],
-           N.BUS, priority=1, name="BUS_MIDI")
-    # /DCDC_IN (J8 M8 input -> J7, the fuse's input end) is its own isolated pour on all four
-    # layers: round J8, then across under the fuse to J7. It stays 1.2 mm off the bus pour by
-    # J6 and 1.5 mm off BUS_MAXI (0.6 mm zone clearance is the minimum).
-    x8 = L.DCDC_M8_X - L.INPUT_HALF_X - 1.0
-    B.zone([(x8, L.Y_C - L.INPUT_HALF_Y - 1.0), (xo - 1.2, L.Y_C - L.INPUT_HALF_Y - 1.0),
-            (xo - 1.2, my(L.Y_C - L.INPUT_HALF_Y - 1.0)), (x8, my(L.Y_C - L.INPUT_HALF_Y - 1.0))],
-           N.DCDC, priority=2, name="DCDC_IN_M8")
+    yt = L.HC_BUS_Y[0] - L.M5_HALF_Y - 1.0
+    B.zone([(xo, yt), (xm + 1.0, yt), (xm + 1.0, my(yt)), (xo, my(yt))],
+           N.BUS, priority=1, name="BUS_HC")
+    # each output (fuse load stud -> M8) is its own pour on all four layers, from the board edge
+    # to just short of the MAXI column, ending 2.0 mm short of the bus pour. 0.6 mm zone
+    # clearance is the minimum.
     xd = xm - 1.5
-    yd = L.MIDI_Y[1] - L.M5_HALF_Y - 1.0
-    B.zone([(x8, yd), (xd, yd), (xd, my(yt)), (x8, my(yt))],
-           N.DCDC, priority=2, name="DCDC_IN")
+    x8 = L.LEFT_X + 0.5
+    yh = L.HC_LOAD_Y[0] + L.M5_HALF_Y + 1.0
+    y0 = L.HC_M8_Y[0] - L.M8_HALF_Y - 1.0
+    for k, name in enumerate(("HC1", "HC2")):
+        pts = [(x8, y0), (xd, y0), (xd, yh), (x8, yh)]
+        B.zone(pts if k == 0 else mirror_pts(pts), N.HC[k], priority=2, name=name)
     for idx in range(0, 10, 2):       # fingers to the outer ATM holders
         c = L.ATM_HOLD_X[idx]
         y = L.OUTER_BUS_Y
@@ -501,18 +501,14 @@ def build():
         x = L.MAXI_POLE_X[idx] if kind == "MAXI" else L.ATM_COL_X[idx]
         y = L.NUM_OUT if half == "top" else my(L.NUM_OUT)
         B.silk(x, y, ch, size=2.0 if kind == "MAXI" else 1.6)
-    # MIDI fuse strip: what each stud is, beside it on the MAXI side (inside the cover's opening,
-    # clear of the fuse body), and the fuse rating and screw torque between the studs (seen
-    # with the fuse off)
+    # high-current outputs: fuse labels on the MAXI side of each fuse (inside the cover's
+    # opening, clear of the fuse body, seen with or without the fuse), and each M8's name and
+    # torque on the outboard side of the fuse
     xl_ = L.MIDI_X + L.MIDI_W / 2 + 0.9
-    B.silk(xl_, L.MIDI_Y[0], "FUSE OUT +12V", size=1.0, rot=90)
-    B.silk(xl_, L.MIDI_Y[1], "FUSE IN", size=1.0, rot=90)
-    # J8, the DC-DC / charger cable terminal: what it is and its torque, under it
-    y8 = L.Y_C + L.INPUT_HALF_Y + 0.3
-    B.silk(L.DCDC_M8_X, y8 + 1.3, "DC-DC/CHG IN  M8", size=1.0)
-    B.silk(L.DCDC_M8_X, y8 + 2.85, "MAX 3.0Nm  <=60A FUSED", size=0.9)
-    B.silk(L.MIDI_X - 0.8, L.Y_C, "MIDI <=60A", size=1.0, rot=90)
-    B.silk(L.MIDI_X + 0.8, L.Y_C, "M5 2.5Nm", size=1.0, rot=90)
+    for k in range(2):
+        B.silk(xl_, L.HC_FUSE_Y[k], f"HC{k + 1} MIDI <=60A  M5 2.5Nm", size=1.0, rot=90)
+        B.silk(L.MIDI_X - L.MIDI_W / 2 - 1.5, L.HC_FUSE_Y[k], f"HC{k + 1} OUT M8  MAX 3.0Nm",
+               size=1.0, rot=90)
     # info block, version and logo on the TOP side, in the column between H5's screw-head
     # keep-out and J1 (the back stays plain for the heatsink pad)
     x0 = L.CENTER_HOLE[0] + L.H5_KEEP_R + 0.5
