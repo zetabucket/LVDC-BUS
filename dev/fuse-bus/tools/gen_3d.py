@@ -105,20 +105,24 @@ def tm8626():
 
 
 def samzo_m5():
-    """SAMZO 91165401D5 M5 PCB terminal: tinned brass block 11.1 x 9.2 x 6.5 with an M5 tapped
-    hole, four 1.0 x 1.6 legs. Origin at the stud centre, legs along x."""
-    name = "SAMZO_91165401D5_M5"
+    """SAMZO 14580400M5 M5 PCB terminal: tinned brass U-strap 14.5 x 14.5, 8.0 tall, 1.5 thick,
+    walls at x = +/-6.5 (centre), press-riveted M5 nut under the top, three 1.5 x 2.0 x 4.0 legs
+    on each wall 6.25 apart. Origin at the stud centre."""
+    name = "SAMZO_14580400M5"
     asm = cq.Assembly(name=name)
-    w, d = L.M5_BODY[0] / 2, L.M5_BODY[1] / 2
-    blk = box(-w, w, -d, d, 0, L.M5_H)
-    blk = blk.cut(cq.Workplane("XY").circle(2.1).extrude(L.M5_H + 2).translate((0, 0, -1)))
-    asm.add(blk, color=BRASS_TIN, name="block")
-    lw, ll = L.M5_LEG[0] / 2, L.M5_LEG[1] / 2
+    w, d, t, h = L.M5_BODY[0] / 2, L.M5_BODY[1] / 2, L.M5_T, L.M5_H
+    top = box(-w, w, -d, d, h - t, h)
+    top = top.cut(cq.Workplane("XY").circle(2.5).extrude(t + 2).translate((0, 0, h - t - 1)))
+    strap = top.union(box(-w, -w + t, -d, d, 0, h)).union(box(w - t, w, -d, d, 0, h))
+    asm.add(strap, color=BRASS_TIN, name="strap")
+    nut = cq.Workplane("XY").circle(4.0).circle(2.1).extrude(3.5).translate((0, 0, h - t - 3.5))
+    asm.add(nut, color=GREY, name="nut")
+    lx, ly = L.M5_LEG[0] / 2, L.M5_LEG[1] / 2
     for sx in (-1, 1):
-        for sy in (-1, 1):
-            x, y = sx * L.M5_LEG_DX / 2, sy * L.M5_LEG_DY / 2
-            asm.add(box(x - ll, x + ll, y - lw, y + lw, -3.0, 0.1), color=BRASS_TIN,
-                    name=f"leg{sx}_{sy}")
+        for k in (-1, 0, 1):
+            x, y = sx * L.M5_LEG_DX / 2, k * L.M5_LEG_PITCH
+            asm.add(box(x - lx, x + lx, y - ly, y + ly, -L.M5_LEG_L, 0.1), color=BRASS_TIN,
+                    name=f"leg{sx}_{k}")
     save(asm, name + ".step")
 
 

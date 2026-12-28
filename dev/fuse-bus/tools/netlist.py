@@ -7,7 +7,7 @@ ROOT_UUID = str(uuid.uuid5(NS, "root-sheet"))
 
 BUS = "+12V"
 GND = "GND"
-HC = ("/HC1", "/HC2")   # high-current outputs: MIDI fuse load end and its M8 cable terminal
+HC = ("/HC1", "/HC2")   # high-current outputs: MIDI fuse load end and its M5 cable output terminal
 
 R_VALUE = "15k"
 LED_VALUE = "Blue 0402 (XL-1005UBC)"
@@ -50,19 +50,19 @@ def components():
     # not in the BOM or CPL.
     for k, (jb, jl, jm, f) in enumerate((("J6", "J7", "J8", "F29"), ("J9", "J10", "J11", "F30"))):
         out = HC[k]
-        comps.append(dict(ref=jb, value=f"91165401D5 M5 (HC{k + 1} fuse, +12V)",
-                          footprint="FuseBus:SAMZO_91165401D5_M5",
+        comps.append(dict(ref=jb, value=f"14580400M5 M5 (HC{k + 1} fuse, +12V)",
+                          footprint="FuseBus:SAMZO_14580400M5",
                           symbol="Connector_Generic:Conn_01x01",
-                          pins={"1": BUS}, mpn="SAMZO 91165401D5"))
-        comps.append(dict(ref=jl, value=f"91165401D5 M5 (HC{k + 1} fuse, load)",
-                          footprint="FuseBus:SAMZO_91165401D5_M5",
+                          pins={"1": BUS}, mpn="SAMZO 14580400M5"))
+        comps.append(dict(ref=jl, value=f"14580400M5 M5 (HC{k + 1} fuse, load)",
+                          footprint="FuseBus:SAMZO_14580400M5",
                           symbol="Connector_Generic:Conn_01x01",
-                          pins={"1": out}, mpn="SAMZO 91165401D5"))
-        comps.append(dict(ref=jm, value=f"TM86260206-2000 M8 (HC{k + 1} OUT)",
-                          footprint="FuseBus:XFCN_TM86260206-2000_M8",
-                          symbol="Connector_Generic:Conn_01x02",
-                          pins={"1": out, "2": out}, mpn="XFCN TM86260206-2000"))
-        comps.append(dict(ref=f, value=f"HC{k + 1} MIDI 498 <=60A (user fitted)",
+                          pins={"1": out}, mpn="SAMZO 14580400M5"))
+        comps.append(dict(ref=jm, value=f"14580400M5 M5 (HC{k + 1} OUT)",
+                          footprint="FuseBus:SAMZO_14580400M5",
+                          symbol="Connector_Generic:Conn_01x01",
+                          pins={"1": out}, mpn="SAMZO 14580400M5"))
+        comps.append(dict(ref=f, value=f"HC{k + 1} MIDI 498 <=100A (user fitted)",
                           footprint="FuseBus:Littelfuse_MIDI_498",
                           symbol="Device:Fuse", pins={}, mpn="-", fitted=False))
     term = {"J2": ("KF207RB-10.16-4P", "Kefa_KF207RB-10.16-4P", 4, "Conn_01x04", "Kefa"),
@@ -94,10 +94,20 @@ def components():
         comps.append(dict(ref=f"D{n}", value=LED_VALUE, footprint="FuseBus:LED_0402_1005Metric",
                           symbol="Device:LED", pins={"1": GND, "2": led_net(ch)},
                           mpn="XINGLIGHT XL-1005UBC"))
+    # fuse-OK indicator on each high-current output (load side to GND, as on the 28 channels):
+    # only valid while the output feeds a pure load, not a source such as a DC-DC or charger
+    for k, n in enumerate((29, 30)):
+        ch = f"HC{k + 1}"
+        comps.append(dict(ref=f"R{n}", value=R_VALUE, footprint="FuseBus:R_0603_1608Metric",
+                          symbol="Device:R", pins={"1": HC[k], "2": led_net(ch)},
+                          mpn="15k 1% 0603"))
+        comps.append(dict(ref=f"D{n}", value=LED_VALUE, footprint="FuseBus:LED_0402_1005Metric",
+                          symbol="Device:LED", pins={"1": GND, "2": led_net(ch)},
+                          mpn="XINGLIGHT XL-1005UBC"))
     for k in range(1, 5):
-        comps.append(dict(ref=f"H{k}", value="M3 GND", footprint="FuseBus:MountingHole_3.2mm_M3_Pad7.6",
+        comps.append(dict(ref=f"H{k}", value="M3 GND", footprint="FuseBus:MountingHole_3.2mm_M3_Pad7.0",
                           symbol="Mechanical:MountingHole_Pad", pins={"1": GND}, mpn="-"))
-    for ref in ("H5", "H7"):   # H5 centre, H7 right edge (no H6: the high-current column fills the left edge)
+    for ref in ("H5", "H6", "H7"):   # H5 centre, H6 left edge, H7 inboard of J1
         comps.append(dict(ref=ref, value="M3", footprint="FuseBus:MountingHole_3.2mm_M3",
                           symbol="Mechanical:MountingHole", pins={}, mpn="-"))
     for c in comps:
@@ -113,7 +123,7 @@ LCSC = {
     "15k 1% 0603": "C22809",                # UNI-ROYAL 0603WAF1502T5E, JLC basic part
     "XINGLIGHT XL-1005UBC": "C22355736",    # XINGLIGHT 0402 blue, Vf 3.3 V
     "XFCN TM86260206-2000": "C45384762",
-    "SAMZO 91165401D5": "C54451086",
+    "SAMZO 14580400M5": "C32710809",
     "Kefa KF207RB-10.16-4P": "C2975094",
     "Dorabo DB252-5.0-10P-BK": "C5454557",
 }

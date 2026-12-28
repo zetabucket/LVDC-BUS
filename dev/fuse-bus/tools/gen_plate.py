@@ -31,21 +31,22 @@ DOCS = os.path.join(DEV, "docs")
 
 IN = 25.4
 PLATE_T = 3 / 16 * IN          # 4.7625 mm, 5052-H32
-FLANGE = 15.0                  # plate extends this far past each board edge
+FLANGE = 13.0                  # M5 corner holes: their 6 mm tool keep-out just clears the cover's R2.6 corner
 CORNER_R = 6.0                 # outside corners (the cover-screw lobes are R6)
 PLATE_LIP = 1.0                # plate edge stands this far outside the top cover's footprint
 COVER_SCREW_X = 5.0            # cover screws sit this far outboard of the PCB's left/right edges
 COVER_SCREW_Y = (14.0, None, -14.0)  # from the bottom edge, mid-height, from the top edge
-EAR_R = 8.0                    # corner ear radius about the M5 hole (5 mm edge web at 6.0 hole)
+EAR_R = 7.0                    # corner ear radius about the M5 hole (4 mm edge web at 6.0 hole)
 EAR_ROOT = 22.0                # tab sides meet the PCB edges this far from the corner
 EAR_FILLET = 10.0              # heavy radius where tabs and screw lobes meet the body
-M5_INSET = 8.0                 # M5 hole centre from the plate corner (x and y)
+M5_INSET = 7.0                 # M5 hole centre from the plate corner (x and y)
 LOC_D = 5.1                    # 4-way locator (M5 shoulder / 5 mm dowel)
 LOC_SLOT_FLOAT = 1.0           # slot length = LOC_D + 2 x float, aimed at the round locator
 M5_CLR = 6.0                   # free M5 clearance holes
 PEM_HOLE = 3.0                 # PEM FH/FHS-M3 mounting hole, +0.08/-0 (PEM FH bulletin)
-PEM_PART = "FHS-M3-12"         # McMaster 93580A698. Flush head, L 12: 7.2 mm above the plate (shim 0.5
-                               # + PCB 1.6 + flange nut 4.0 = 6.1, leaves ~1.1 mm, 2 threads, past the nut)
+PEM_PART = "FHS-M3-16"         # PEM flush-head stud, L 16: 11.2 mm above the plate. Shim 0.5 + PCB 1.6 + board
+                               # washer and nut 2.9 + cover boss floor 2.05 + cover washer and nut 2.9 = 9.95,
+                               # leaves ~1.3 mm (2 threads) past the cover nut
 WIN_CLR = 1.5                  # pin window: pad edge to plate edge, all round
 WIN_CLOSE = 1.0                # merge windows closer than 2 x this into one opening
 SHIM_OD = 6.0                  # McMaster 95610A704 nylon washer, M3: ID 3.2, OD 6.0, 0.5-0.7 thick
@@ -108,9 +109,15 @@ def polys(geom):
 from arcfit import ring_wire, poly_face  # noqa: E402,F401
 import arcfit  # noqa: E402
 
+COVER_ON_STANDOFFS = True      # cover held by its own M3 nuts on the clamp studs (in counterbored bosses): no screws through the plate
+
+
 def cover_screws(w, h):
     """Top cover screw positions: M3 x 12 flat-head thread-forming screws (McMaster 95893A192) up
-    through countersinks in the plate, outboard of the PCB, into bosses in the cover."""
+    through countersinks in the plate, outboard of the PCB, into bosses in the cover. None when the
+    cover is held on the clamp studs themselves (an M3 nut in each counterbored boss)."""
+    if COVER_ON_STANDOFFS:
+        return []
     out, n = [], 1
     for x in (-COVER_SCREW_X, w + COVER_SCREW_X):
         for y in COVER_SCREW_Y:
@@ -139,6 +146,8 @@ def plate_geometry(w, h):
     # lobes: no scalloped web between the screws
     reach = COVER_SCREW_X + gen_cover.BOSS_OD / 2 + gen_cover.LOBE_WALL + PLATE_LIP
     sides = [box(-reach, y0 + M5_INSET, 0, y1 - M5_INSET), box(w, y0 + M5_INSET, w + reach, y1 - M5_INSET)]
+    if COVER_ON_STANDOFFS:
+        sides = []
     outline = unary_union([core] + ears + sides)
     outline = outline.buffer(EAR_FILLET, 32).buffer(-EAR_FILLET, 32)     # radius inside corners
     outline = outline.buffer(-CORNER_R, 32).buffer(CORNER_R, 32)         # radius outside corners
@@ -259,7 +268,7 @@ def main():
     ax.text(w / 2, h + 3, f"PCB outline {w:.2f} x {h:.2f}", ha="center", fontsize=7, color="#2a7")
     X0, Y0, X1, Y1 = ext
     ax.text((X0 + X1) / 2, Y0 - 6, f"Plate {X1 - X0:.2f} x {Y1 - Y0:.2f} x {PLATE_T:.2f} (3/16\") 5052-H32, "
-            f"perimeter carries the top cover screws. Origin = PCB bottom-left.", ha="center", fontsize=7)
+            f"cover is held on the M3 studs (nuts in its counterbores). Origin = PCB bottom-left.", ha="center", fontsize=7)
     ax.set_aspect("equal")
     ax.set_xlim(X0 - 4, X1 + 4)
     ax.set_ylim(Y0 - 10, Y1 + 6)

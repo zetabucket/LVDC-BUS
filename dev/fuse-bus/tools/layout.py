@@ -48,21 +48,23 @@ TM_PAD = (6.4, 8.4)      # pads of one leg merge (same net)
 TM_TAB_W = 4.75
 TM_TAB_L = 4.0
 
-# DC-DC / charger input: a Littelfuse MIDI (498) bolt-down fuse on two M5 PCB terminals.
-# SAMZO 91165401D5 (LCSC C54451086), as on the HVDC-Bus board: brass H62, tin plated, body
-# 11.1 x 9.2, 6.5 above the board, four legs 1.0 x 1.6 in dia 2.5 round holes 10.1 (x) x
-# 5.0 (y) apart (maker layout, drawing 91165-P025). 60 A, screw torque 2.5 N*m.
-# J6 sits on the +12 V bus (fuse output end), J7 is isolated (fuse input end, clamped
-# together with the DC-DC / charger ring lug). MIDI: holes 30 mm apart, M5, 41 x 12 x 8.3.
-M5_BODY = (11.1, 9.2)
-M5_H = 6.5
-M5_LEG_DX = 10.1
-M5_LEG_DY = 5.0
-M5_LEG = (1.0, 1.6)
-M5_DRILL = 2.5
-M5_PAD = (3.8, 4.0)
-M5_HALF_X = M5_LEG_DY / 2 + M5_PAD[0] / 2          # pad extent across the board (x), rot 90: 4.4
-M5_HALF_Y = M5_LEG_DX / 2 + M5_PAD[1] / 2          # along the fuse (y): 7.05
+# High-current outputs: a Littelfuse MIDI (498) bolt-down fuse on two M5 PCB terminals, and a
+# third M5 terminal of the same part as the cable output.
+# SAMZO 14580400M5 (LCSC C32710809, drawing 145-P001 / model 14580400-M*): brass H65, tin
+# plated, U-strap 14.5 x 14.5, 8.0 above the board, press-riveted M5 nut, 110 A. Six legs
+# 1.5 x 2.0 in two columns 13.0 apart (x), three per column 6.25 apart (y). The maker's layout
+# asks for dia 2.5 holes, which is exactly the legs' diagonal (2.5): the drill here is 2.7
+# finished so the legs drop in with JLC's -0.08 plating tolerance. No torque on the drawing.
+# MIDI: holes 30 mm apart, M5, 41 x 12 x 8.3.
+M5_BODY = (14.5, 14.5)
+M5_H = 8.0
+M5_T = 1.5               # strap thickness
+M5_LEG_DX = 13.0         # between the leg columns (x)
+M5_LEG_PITCH = 6.25      # along a column (y), three legs
+M5_LEG = (1.5, 2.0)      # leg section, x by y
+M5_LEG_L = 4.0
+M5_DRILL = 2.7
+M5_PAD = (4.4, 4.4)
 MIDI_PITCH = 30.0
 MIDI_L, MIDI_W, MIDI_H = 41.0, 12.0, 8.3
 MIDI_TAB_T = 0.6
@@ -122,8 +124,12 @@ HOLE_INSET = 4.5         # hole centre from the OUTER board edge
 MARGIN = 4.5
 NUM_OUT = -1.5           # number row centre, outside the inner frame edge
 RING_OUT = -MARGIN + 1.0 # GND ring centre (1.0 mm track, 0.5 mm to the edge)
+# fuse-OK indicators sit in the edge strip outboard of each terminal block (outside the inner
+# frame, beyond the output number row): 0603 R then 0402 LED, both upright on the pole line
+IND_R_Y = NUM_OUT - 2.7
+IND_D_Y = IND_R_Y - 2.8
 HOLE_C = HOLE_INSET - MARGIN   # hole centre in inner-frame coordinates
-HOLE_KEEP_R = 4.5        # screw head/washer keep-out radius (outer layers; M3 DIN 125 washer is 7 mm)
+HOLE_KEEP_R = 4.0        # washer keep-out radius: M3 DIN 125 washer (7.0 OD) on a 7.0 GND pad + 0.5
 H5_KEEP_R = 6.0          # centre hole (metal M3 allowed): 12 mm copper-free on F/B.Cu,
                          # 1.5 mm over a 9 mm DIN 125 washer / 8 mm standoff
 H5_KEEP_IN = HOLE_D / 2 + 1.5  # inner layers: 1.5 mm from the hole wall
@@ -201,49 +207,81 @@ INPUT_HALF_X = TM_PITCH + TM_PAD[1] / 2              # pad extent from the stud,
 INPUT_HALF_Y = TM_ROW / 2 + TM_PAD[0] / 2            # pad extent from the stud, y
 # Heatsink clamp screws in the +12 V bus at mid-height on the left and right edges (in line
 # with the corner holes), same copper-free ring as H5. J1 sits inboard of the right one.
-INPUT_X = CORE_W - HOLE_C - H5_KEEP_R - 0.6 - INPUT_HALF_X  # terminal centre
-INPUT_BODY_X = INPUT_X - max(TM_D / 2, INPUT_HALF_X)  # inboard face
 # ATM holder columns: the first stays where the MAXI holders allow, the rest spread to the
 # right so the strips and bus fingers that pass between staggered holders get wider. The
 # last holder's bus pads stay >= 2 mm inside the GND ring (pitch 5.6 vs the 5.0 terminal).
 ATM_HOLD_PITCH = 5.6
 ATM_HOLD_X = [ATM_COL0 + i * ATM_HOLD_PITCH for i in range(10)]
-# Two high-current outputs on the left edge, outboard of the MAXI holders, stacked in one
-# column: top channel HC1 = J8 (M8 cable terminal) / J7 (M5, fuse load end) / F29 (MIDI) /
-# J6 (M5, fuse bus end), and the bottom channel HC2 mirrors it (J11 / J10 / F30 / J9). The two
-# bus studs sit either side of the bus line, so the bus feeds both fuses straight out of the
-# MAXI bus. Cable loads go into the 300 A M8 straps, never into the small M5 fuse studs.
-# Terminals: M5s turned 90 deg (legs along y), M8s at 0 deg (6 tabs in two rows along y).
-# The board grows to the left (negative x in the inner frame), so everything else keeps its
-# coordinates. The top cover opens over the whole column with a curtain wall (like J1).
-# Between a curtained opening and a plain one (MAXI fuses, J2/J3) there is room for: 1.0
+# Input column at the right edge, all in one vertical line: J8 (HC1 M5 cable terminal) at
+# the top edge, HC1's MIDI fuse (load stud J7 above, bus stud J6 below), J1 on the bus line,
+# HC2's MIDI fuse (bus stud J9 above, load stud J10 below), J11 (HC2 M5) at the bottom edge.
+# All six HC terminals are the same SAMZO 14580400M5.
+# The bus studs stand right against J1's pads on J1's pour, so the HC outputs draw straight
+# from J1 and never cross the ATM / MAXI bus. Fuses run along y; M5s at 0 deg (legs along
+# y in two columns), J1 at 90 deg. The ATM and MAXI blocks keep their coordinates; J1's old place becomes
+# plain bus pour. The stack is taller than the old board, so the outline grows TOP_EXT past
+# the old top and bottom edges (the terminal rows stay where they were).
+# Between a curtained cover opening and a plain one (ATM fuses) there is room for: 1.0
 # opening clearance + 2.5 deck web + 1.2 curtain + 0.65 draft run-in + 1.0 clearance.
+LEFT_X = 0.0
 CURTAIN_GAP_TO_OPENING = 1.0 + 2.5 + 1.2 + 0.65 + 1.0
-MIDI_X = MAXI_X[0] - K3555_FUSE_W / 2 - CURTAIN_GAP_TO_OPENING - MIDI_W / 2
-HC_BUS_DY = M5_HALF_Y + 0.55          # bus studs either side of the bus line, pads 1.1 apart
-HC_BUS_Y = (Y_C - HC_BUS_DY, Y_C + HC_BUS_DY)                       # J6, J9 (+12 V)
-HC_LOAD_Y = (Y_C - HC_BUS_DY - MIDI_PITCH, Y_C + HC_BUS_DY + MIDI_PITCH)   # J7, J10
-HC_FUSE_Y = (Y_C - HC_BUS_DY - MIDI_PITCH / 2, Y_C + HC_BUS_DY + MIDI_PITCH / 2)  # F29, F30
-M8_HALF_X = TM_ROW / 2 + TM_PAD[0] / 2   # M8 at 0 deg: pad extent across (x) 14.7
-M8_HALF_Y = TM_PITCH + TM_PAD[1] / 2     # along (y) 11.83
-HC_M8_Y = (HC_LOAD_Y[0] - M5_HALF_Y - 0.8 - M8_HALF_Y, HC_LOAD_Y[1] + M5_HALF_Y + 0.8 + M8_HALF_Y)  # J8, J11
-# the M8s sit beside J2 / J3 (which reach x = 4.82): body far enough left for the deck web
-J2_LEFT = MAXI_POLE_X[0] - KF_MID - KF_LEFT
-HC_M8_X = J2_LEFT - CURTAIN_GAP_TO_OPENING - TM_W / 2
-# board edge: the corner clamp nuts (H1 / H4) stay 6.5 mm (nut 4.0 + guard 2.5) outside the
-# opening, which runs 1.65 mm past the M8 body
-LEFT_X = HC_M8_X - TM_W / 2 - 1.65 - 6.5
-BOARD_W = CORE_W
+MIDI_TAB = (MIDI_L - MIDI_PITCH) / 2          # fuse end past each stud (5.5)
+M5_HALF_X0 = M5_LEG_DX / 2 + M5_PAD[0] / 2    # M5 at 0 deg: pad extent across (x) 8.7
+M5_HALF_Y0 = M5_LEG_PITCH + M5_PAD[1] / 2     # along (y) 8.45
+M8_HALF_X = TM_ROW / 2 + TM_PAD[0] / 2        # M8 at 0 deg: pad extent across (x) 14.7
+M8_HALF_Y = TM_PITCH + TM_PAD[1] / 2          # along (y) 11.83
+ATM_RIGHT = ATM_HOLD_X[-1] + K3588_PAD_Y + K3588_PAD[1] / 2 + 0.2   # last ATM holder, courtyard
+# The right-hand clamp screws (H2, H7, H3) stand in one line between the ATM block and the
+# column, so no nut sits outboard of J1 and the right edge can come in to the cover's wall.
+# Each nut (8 mm flange) keeps NUT_GUARD from the J4 / J5 wire run-outs on its left and the
+# column's cover opening on its right. The column is as wide as J1's body (20.6 across).
+COL_HALF = max(M5_BODY[0] / 2, MIDI_W / 2)    # the M5 studs set the column width
+WIN_CLR = 1.0 + 0.65                  # cover opening past a part body (clearance + draft run-in)
+NUT_R = 7.0 / 2 + 2.5                 # washer radius (M3 DIN 125, 7.0 OD) + guard to any opening
+# The cover's wire run-outs over J4 / J5 span only the wire entries (half a pitch past the
+# outer poles, where the status LEDs also sit, left of each pole), not the terminal's blank
+# right end; the body's own opening stops short of the edge strip, clear of the nut.
+WIRE_RUN_R = ATM_COL_X[-1] + DB_PITCH / 2            # right end of the J4 / J5 run-out (before clearance)
+SCREW_X = WIRE_RUN_R + 1.0 + NUT_R + 0.1
+HC_X = SCREW_X + NUT_R + WIN_CLR + COL_HALF + 0.1
+MIDI_X = HC_X
+# J1 is off the column centre line, to the left, so its outboard pads (and pour) end where
+# the M5 studs' do: one straight right-hand copper edge down the column
+INPUT_X = HC_X + M5_HALF_X0 - INPUT_HALF_X
+INPUT_BODY_X = INPUT_X - max(TM_D / 2, INPUT_HALF_X)
+COL_RIGHT = max(HC_X + COL_HALF, INPUT_X + TM_D / 2)      # right-most part body in the column
+HC_BUS_DY = INPUT_HALF_Y + 0.6 + M5_HALF_Y0    # bus stud pads 0.6 past J1's (courtyards clear)
+HC_LOAD_DY = HC_BUS_DY + MIDI_PITCH
+HC_FUSE_DY = HC_BUS_DY + MIDI_PITCH / 2
+HC_OUT_DY = HC_LOAD_DY + 2 * M5_HALF_Y0 + 0.6  # output stud pads 0.6 past the load stud's
+HC_BUS_Y = (Y_C - HC_BUS_DY, Y_C + HC_BUS_DY)               # J6, J9
+HC_LOAD_Y = (Y_C - HC_LOAD_DY, Y_C + HC_LOAD_DY)            # J7, J10
+HC_FUSE_Y = (Y_C - HC_FUSE_DY, Y_C + HC_FUSE_DY)            # F29, F30
+HC_OUT_Y = (Y_C - HC_OUT_DY, Y_C + HC_OUT_DY)               # J8, J11 (M5 cable outputs)
+# outline growth top and bottom: the cover opening (1.65 past the M8 body) keeps its 1.2 wall
+# and 2.5 web inside the skirt (0.8 outside the board edge), and the M8 pads stay 1.0 clear
+# of the GND ring in the margin
+_win_top = Y_C - HC_OUT_DY - M5_HALF_Y0 - 1.65
+TOP_EXT = max(0.0, round(-_win_top + 1.2 + 2.5 - MARGIN - 0.8 + 0.05, 2),
+              round(-(Y_C - HC_OUT_DY - M5_HALF_Y0) - (MARGIN - 1.0 - 0.5 - 1.0), 2))
+# right edge: the column's opening keeps its 1.2 curtain and 2.5 web inside the skirt (0.8
+# outside the board edge), as at the top and bottom
+BOARD_W = COL_RIGHT + WIN_CLR + 1.2 + 2.5 - 0.8 + 0.05 - MARGIN
 GND_X_LEFT = LEFT_X + RING_OUT
 GND_X_RIGHT = BOARD_W - RING_OUT
 OUTER_W = BOARD_W - LEFT_X + 2 * MARGIN
-OUTER_H = BOARD_H + 2 * MARGIN
+OUTER_H = BOARD_H + 2 * TOP_EXT + 2 * MARGIN
+# H2 / H3 nut (at the top / bottom edge) clears the J4 / J5 body opening's corner
+assert ((SCREW_X - ATM_TERM_R - 1.0) ** 2 +
+        (HOLE_C - TOP_EXT - (ATM_FRONT_Y - DB_ENTRY - WIN_CLR)) ** 2) ** 0.5 > NUT_R + 0.3
 GND_X_MID = MAXI_TERM_R_BOT + 0.3                       # jog between the two terminals
 
-# No mid-height clamp screw on the left edge: the high-current column fills it, and a
-# chassis-GND nut there would sit open in the cover beside the +12 V studs. H7 stays at
-# mid-height on the right edge.
-EDGE_HOLE_R = (BOARD_W - HOLE_C, Y_C)
+# Mid-height clamp screws: H6 on the left edge (in line with H1 / H4, copper-free ring clear
+# of M1 / M5's bus pins), H7 on the last ATM holder column, between the inner ATM rows, so
+# its copper-free ring sits out of J1's feed into the bus.
+EDGE_HOLE_L = (LEFT_X + HOLE_C, Y_C)
+# H7's nut keeps NUT_R from J1's cover opening (J1 now reaches further left than the column)
+EDGE_HOLE_R = (min(ATM_HOLD_X[-1], INPUT_X - TM_D / 2 - WIN_CLR - NUT_R - 0.1), Y_C)
 CENTER_HOLE = (MAXI_X[3] + K3555_FUSE_W / 2 + H5_KEEP_R + 0.4, Y_C)
 
 

@@ -35,7 +35,7 @@ SPOKE_W = {                     # thermal spoke width per footprint (mm)
     "XFCN_XF-507P-A_MAXI": 2.0,     # 40 A per clip, 2 pins
     "Kefa_KF207RB-10.16-4P": 1.5,   # 40 A per pole, 2 pins
     "Dorabo_DB252-5.0-10P": 1.0,    # 10 A per pole, 2 pins
-    "SAMZO_91165401D5_M5": 2.0,     # 60 A, 4 legs
+    "SAMZO_14580400M5": 2.0,        # 110 A, 6 legs
 }
 VIA_D, VIA_DRILL = 0.65, 0.35     # stitching vias for the SMT fuse holder pads
 # Thermal via grid in the +12 V bus: ties all four 2 oz layers together and carries heat
@@ -222,7 +222,7 @@ class Builder:
 
     def edge(self):
         m = L.MARGIN
-        x0, y0, w, h = L.LEFT_X - m, -m, L.BOARD_W + m, L.BOARD_H + m
+        x0, y0, w, h = L.LEFT_X - m, -L.TOP_EXT - m, L.BOARD_W + m, L.BOARD_H + L.TOP_EXT + m
         for a, b in (((x0, y0), (w, y0)), ((w, y0), (w, h)), ((w, h), (x0, h)), ((x0, h), (x0, y0))):
             s = pcbnew.PCB_SHAPE(self.b, pcbnew.SHAPE_T_SEGMENT)
             s.SetStart(V(*a))
@@ -285,13 +285,13 @@ def build():
 
     # ---------------------------------------------------------- terminals
     B.place(comps["J1"], L.INPUT_X, L.Y_C, 90)
-    # high-current outputs on the left edge: M8 cable terminal / M5 load stud / MIDI fuse / M5
-    # bus stud, top channel then the bottom one mirrored
+    # high-current outputs in line with J1: M5 output stud at the board edge, load stud, MIDI fuse, bus
+    # stud against J1 (HC1 above J1, HC2 below)
     for k, (jb, jl, jm, f) in enumerate((("J6", "J7", "J8", "F29"), ("J9", "J10", "J11", "F30"))):
-        B.place(comps[jb], L.MIDI_X, L.HC_BUS_Y[k], 90)
-        B.place(comps[jl], L.MIDI_X, L.HC_LOAD_Y[k], 90)
-        B.place(comps[f], L.MIDI_X, L.HC_FUSE_Y[k], 90)
-        B.place(comps[jm], L.HC_M8_X, L.HC_M8_Y[k], 0)
+        B.place(comps[jb], L.HC_X, L.HC_BUS_Y[k], 0)
+        B.place(comps[jl], L.HC_X, L.HC_LOAD_Y[k], 0)
+        B.place(comps[f], L.HC_X, L.HC_FUSE_Y[k], 90)
+        B.place(comps[jm], L.HC_X, L.HC_OUT_Y[k], 0)
     B.place(comps["J2"], L.MAXI_POLE_X[0] - L.KF_MID, L.MAXI_FRONT_Y, 0)
     B.place(comps["J3"], L.MAXI_POLE_X[3] + L.KF_MID, my(L.MAXI_FRONT_Y), 180)
     B.place(comps["J4"], L.ATM_COL_X[0], L.ATM_FRONT_Y, 0)
@@ -300,7 +300,7 @@ def build():
     # ------------------------------------------------------ mounting holes
     hi = L.HOLE_C
     for ref, (x, y) in zip(("H1", "H2", "H3", "H4"),
-                           ((L.LEFT_X + hi, hi), (L.BOARD_W - hi, hi), (L.BOARD_W - hi, L.BOARD_H - hi), (L.LEFT_X + hi, L.BOARD_H - hi))):
+                           ((L.LEFT_X + hi, hi - L.TOP_EXT), (L.SCREW_X, hi - L.TOP_EXT), (L.SCREW_X, L.BOARD_H - hi + L.TOP_EXT), (L.LEFT_X + hi, L.BOARD_H - hi + L.TOP_EXT))):
         B.place(comps[ref], x, y, 0)
         down = y < L.BOARD_H / 2                       # symbol on the board side of the hole
         B.gnd_symbol(x, y + (4.4 if down else -4.4), 1 if down else -1)
@@ -311,7 +311,7 @@ def build():
     B.keepout_circle(*L.CENTER_HOLE, L.H5_KEEP_IN, [pcbnew.In1_Cu, pcbnew.In2_Cu])
     # heatsink clamp screws on the left/right edges: +12 V pour pulled back like H5. The GND
     # ring may pass under the washer (screw and heatsink are chassis GND), so tracks are allowed.
-    for ref, pos in (("H7", L.EDGE_HOLE_R),):
+    for ref, pos in (("H6", L.EDGE_HOLE_L), ("H7", L.EDGE_HOLE_R)):
         B.place(comps[ref], *pos, 0)
         B.keepout_circle(*pos, L.H5_KEEP_R, [pcbnew.F_Cu, pcbnew.B_Cu], tracks=False)
         B.keepout_circle(*pos, L.H5_KEEP_IN, [pcbnew.In1_Cu, pcbnew.In2_Cu], tracks=False)
@@ -354,7 +354,7 @@ def build():
                 ppx, phx = L.MAXI_POLE_X[idx - 1], L.MAXI_X[idx - 1]
                 gx_led = (cc + ppx + frac * (phx - ppx)) / 2
                 gx_t = (px + ppx) / 2
-            gpath = [(gx_led, led_y), (gx_t, yf), (gx_t, L.RING_OUT)]
+            gpath = [(gx_led, led_y), (gx_t, yf), (gx_t, L.RING_OUT - L.TOP_EXT)]
         else:
             c = L.ATM_COL_X[idx]                       # terminal pole column (5 mm pitch)
             h = L.ATM_HOLD_X[idx]                      # holder column (wider pitch)
@@ -392,56 +392,68 @@ def build():
             gpath = gpath and [(x, my(y)) for x, y in gpath]
         B.zone(zp, N.out_net(ch), priority=2, name=f"OUT_{ch}")
 
-        # indicator: LED (cathode left, towards the GND gap) then R (pad1 = output, right)
+        # indicator in the edge strip outboard of the terminal block, on the pole's centre line
+        # just beyond its output number: R upright (pad 1 = output, towards the terminal), then
+        # the LED (cathode towards the board edge) straight out to the GND ring. R pad 1 runs
+        # down under the terminal body to the top of the output pour.
         r = comps[f"R{n}"]
         d = comps[f"D{n}"]
-        if kind == "MAXI":
-            # MAXI: the 3.35 mm between the terminal and holder courtyards is too short to
-            # stand LED + R in line, so both stand upright side by side at the strip's left
-            # edge (cathode and R pad 2 knocked out; R pad 1 is the output and stays in the pour)
-            yc = L.MAXI_BODY_Y + MAXI_IND_DY
-            for comp, x in ((d, el + MAXI_LED_DX), (r, el + MAXI_R_DX)):
-                # LED pad 1 (cathode) and R pad 1 (output) towards the terminal
-                B.place(comp, x, yc if top else my(yc), 90)
-                if (B.pad_pos(comp["ref"], 1)[1] < (yc if top else my(yc))) != top:
-                    B.fps[comp["ref"]].SetOrientationDegrees(270)
-                B.fps[comp["ref"]].Reference().SetVisible(False)
-        else:
-            # ATM: LED and R stand in line with the strip along its right edge (cathode
-            # towards the terminal), so the pour notch is a 1.5 mm bite at the edge and the
-            # rest of the 4 mm strip runs past on F.Cu. R pad 1 (output) lands in the fan.
-            def ly(y):
-                return y if top else my(y)
-            sx = c + ATM_LED_DX
-            yd, yr = L.ATM_BODY_Y + ATM_LED_DY, L.ATM_BODY_Y + ATM_R_DY
-            for comp, y, want_up in ((d, yd, True), (r, yr, False)):
-                # LED pad 1 (cathode) towards the terminal, R pad 1 (output) away from it
-                B.place(comp, sx, ly(y), 90)
-                up = (B.pad_pos(comp["ref"], 1)[1] < ly(y)) == top
-                if up != want_up:
-                    B.fps[comp["ref"]].SetOrientationDegrees(270)
-                # no room for refdes silk beside a 5 mm column (the CPL carries the refs)
-                B.fps[comp["ref"]].Reference().SetVisible(False)
+        # offset half a pole pitch to the left, between this pole's wire and the previous one's,
+        # so the wires leaving the terminal don't hide the LED (and the run-out past the last
+        # pole stays short)
+        x = px if kind == "MAXI" else c
+        off = -((L.MAXI_POLE_X[1] - L.MAXI_POLE_X[0]) / 2 if kind == "MAXI" else L.DB_PITCH / 2)
+        zt = y0 if kind == "MAXI" else 0.5          # top of the output pour (inner frame)
+
+        def ly(y):
+            return y if top else my(y)
+        for comp, y, pad1_in in ((r, L.IND_R_Y, True), (d, L.IND_D_Y, False)):
+            B.place(comp, x + off, ly(y), 90)
+            inward = (B.pad_pos(comp["ref"], 1)[1] > ly(y)) == top
+            if inward != pad1_in:
+                B.fps[comp["ref"]].SetOrientationDegrees(270)
+            B.fps[comp["ref"]].Reference().SetVisible(False)
         B.track([B.pad_pos(r["ref"], 2), B.pad_pos(d["ref"], 2)], SIG_W, N.led_net(ch))
+        rx, ry = B.pad_pos(r["ref"], 1)
+        # R pad 1 back to the pole line with a 45 deg jog that lands at the top of the pour
+        # (ATM) or under the terminal's wire-entry half (MAXI), then down into the pour
+        yj = 0.5 - abs(off) if kind == "ATM" else L.IND_R_Y + 2.0
+        B.track([(rx, ry), (rx, ly(yj)), (x, ly(yj + abs(off))), (x, ly(max(zt + 0.5, yj + abs(off))))],
+                SIG_W, N.out_net(ch))
         kx, ky = B.pad_pos(d["ref"], 1)
-        if kind == "MAXI":
-            gpath = [(gpath[0][0], ky)] + gpath[1:]
-        if gpath is None:
-            # ATM: 5 mm pitch leaves no room beside the LED row, so step towards the
-            # terminal first, then into the gap between this column's pads and the last's.
-            gx = c + L.DB_PITCH / 2                # gap on this column's right
-            ring = L.RING_OUT if top else my(L.RING_OUT)
-            gpath = [(gx, ky), (gx, ring)]
-        B.track([(kx, ky)] + gpath, SIG_W, N.GND)
-        ring_x.append((top, gpath[-1][0]))
+        ring = L.RING_OUT - L.TOP_EXT if top else my(L.RING_OUT - L.TOP_EXT)
+        B.track([(kx, ky), (kx, ring)], SIG_W, N.GND)
+        ring_x.append((top, kx))
         num_y = (L.MAXI_NUM_Y if kind == "MAXI" else L.ATM_NUM_Y)
         B.silk(px + 1.5 if kind == "MAXI" else c - 0.7, num_y if top else my(num_y), ch, size=1.2)
+
+    # ------------------------------------- high-current output fuse-OK indicators
+    # R and LED lie flat in line, left of the column at the output stud's height, in the bare
+    # corner between the ATM block, the H2 / H3 nut and the column's cover curtain (under the
+    # clear deck). R pad 1 steps right into the output pour; the cathode runs up (down) into
+    # H2's (H3's) GND pad.
+    xr_ = L.HC_X - L.M5_HALF_X0 - 1.0 - 2.9          # R centre: its body 0.3 clear of the curtain foot
+    for k, n in enumerate((29, 30)):
+        top = k == 0
+        y = L.HC_OUT_Y[k]
+        d, r = comps[f"D{n}"], comps[f"R{n}"]
+        for comp, x, pad1_right in ((r, xr_, True), (d, xr_ - 2.8, False)):
+            B.place(comp, x, y, 0)
+            if (B.pad_pos(comp["ref"], 1)[0] > x) != pad1_right:
+                B.fps[comp["ref"]].SetOrientationDegrees(180)
+            B.fps[comp["ref"]].Reference().SetVisible(False)
+        B.track([B.pad_pos(r["ref"], 2), B.pad_pos(d["ref"], 2)], SIG_W, N.led_net(f"HC{k + 1}"))
+        rx, ry = B.pad_pos(r["ref"], 1)
+        B.track([(rx, ry), (L.HC_X - L.M5_LEG_DX / 2, ry)], SIG_W, N.HC[k])   # into J8 / J11's middle left leg
+        kx, ky = B.pad_pos(d["ref"], 1)
+        hy = L.HOLE_C - L.TOP_EXT if top else my(L.HOLE_C - L.TOP_EXT)
+        B.track([(kx, ky), (kx, hy + (2.5 if top else -2.5))], SIG_W, N.GND)   # into H2 / H3's pad
 
     # ------------------------------------------------------------- GND net
     # Perimeter ring in the outboard strip joins H1-H4; each LED band's GND collector runs
     # out sideways to the ring (MAXI bands to the left edge, ATM bands to the right edge),
     # so no GND track crosses the +12 V bus or the input terminal.
-    r0, r1 = L.RING_OUT, L.BOARD_H - L.RING_OUT
+    r0, r1 = L.RING_OUT - L.TOP_EXT, L.BOARD_H - L.RING_OUT + L.TOP_EXT
     xl, xr_ = L.GND_X_LEFT, L.GND_X_RIGHT
     for top, yr in ((True, r0), (False, r1)):        # split at every junction (no T mid-segment)
         xs = sorted({xl, xr_} | {x for t, x in ring_x if t == top})
@@ -460,25 +472,22 @@ def build():
     B.zone([(xm, yb), (xa, yb), (xa, my(yb)), (xm, my(yb))], N.BUS, priority=1, name="BUS_MAXI")
     B.zone([(xa - 1.0, bus_top), (xr, bus_top), (xr, my(bus_top)), (xa - 1.0, my(bus_top))], N.BUS, priority=1, name="BUS_ATM")
     # input J1 (right edge) lands inside BUS_ATM; widen the pour out to the board edge under it
-    yi = L.Y_C - 12.0
+    yi = L.Y_C - L.INPUT_HALF_Y - 1.0         # round all of J1's pads
     xi = L.INPUT_X + L.INPUT_HALF_X + 1.0     # pour ends just past J1's outboard pads
     B.zone([(xr - 1.0, yi), (xi, yi), (xi, my(yi)), (xr - 1.0, my(yi))],
            N.BUS, priority=1, name="BUS_IN")
-    # J6 / J9 (the fuses' bus ends) hang off BUS_MAXI: one pour out left of the first MAXI
-    # column round both studs, overlapping the MAXI bus over its full height.
-    xo = L.MIDI_X - L.M5_HALF_X - 1.2
-    yt = L.HC_BUS_Y[0] - L.M5_HALF_Y - 1.0
-    B.zone([(xo, yt), (xm + 1.0, yt), (xm + 1.0, my(yt)), (xo, my(yt))],
-           N.BUS, priority=1, name="BUS_HC")
-    # each output (fuse load stud -> M8) is its own pour on all four layers, from the board edge
-    # to just short of the MAXI column, ending 2.0 mm short of the bus pour. 0.6 mm zone
-    # clearance is the minimum.
-    xd = xm - 1.5
-    x8 = L.LEFT_X + 0.5
-    yh = L.HC_LOAD_Y[0] + L.M5_HALF_Y + 1.0
-    y0 = L.HC_M8_Y[0] - L.M8_HALF_Y - 1.0
+    # J6 / J9 (the fuses' bus ends) sit on J1's pour, which runs on round both studs
+    xo = L.HC_X - L.M5_HALF_X0 - 1.0
+    xe = L.HC_X + L.M5_HALF_X0 + 1.0
+    yt = L.HC_BUS_Y[0] - L.M5_HALF_Y0 - 1.0
+    B.zone([(xo, yt), (xe, yt), (xe, my(yt)), (xo, my(yt))], N.BUS, priority=1, name="BUS_HC")
+    # each output (load stud -> M5 output stud) is its own pour on all four layers, from the board edge
+    # to 2.0 mm short of the bus studs' pour. 0.6 mm zone clearance is the minimum.
+    x8 = L.HC_X - L.M5_HALF_X0 - 1.0
+    x9 = L.HC_X + L.M5_HALF_X0 + 1.0
+    y0 = L.HC_OUT_Y[0] - L.M5_HALF_Y0 - 1.0
     for k, name in enumerate(("HC1", "HC2")):
-        pts = [(x8, y0), (xd, y0), (xd, yh), (x8, yh)]
+        pts = [(x8, y0), (x9, y0), (x9, yt - 2.0), (x8, yt - 2.0)]
         B.zone(pts if k == 0 else mirror_pts(pts), N.HC[k], priority=2, name=name)
     for idx in range(0, 10, 2):       # fingers to the outer ATM holders
         c = L.ATM_HOLD_X[idx]
@@ -493,26 +502,20 @@ def build():
     ytop = L.Y_C - max(L.TM_W / 2, L.INPUT_HALF_Y) - 0.3   # top of J1's silk outline
     # the three J1 lines sit between the bottom of the inner ATM holders (and the fuse heads
     # standing on them) and J1's outline: keep the top line 0.7 mm clear of the holders
-    B.silk(L.INPUT_X, ytop - 4.15, "+12-24V IN  M8", size=1.0)
-    B.silk(L.INPUT_X, ytop - 2.6, "100A NOM / 200A HEATSINK", size=0.9)
-    B.silk(L.INPUT_X, ytop - 1.05, "MAX TORQUE 3.0 Nm", size=0.9)
     # outboard output numbers, readable from the wire side of each terminal
     for (ch, kind, half, idx, tref, pole) in N.CHANNELS:
         x = L.MAXI_POLE_X[idx] if kind == "MAXI" else L.ATM_COL_X[idx]
         y = L.NUM_OUT if half == "top" else my(L.NUM_OUT)
         B.silk(x, y, ch, size=2.0 if kind == "MAXI" else 1.6)
-    # high-current outputs: fuse labels on the MAXI side of each fuse (inside the cover's
-    # opening, clear of the fuse body, seen with or without the fuse), and each M8's name and
-    # torque on the outboard side of the fuse
-    xl_ = L.MIDI_X + L.MIDI_W / 2 + 0.9
+    # high-current outputs: name and fuse rating beside each fuse (inside the cover's
+    # opening, clear of the fuse body)
     for k in range(2):
-        B.silk(xl_, L.HC_FUSE_Y[k], f"HC{k + 1} MIDI <=60A  M5 2.5Nm", size=1.0, rot=90)
-        B.silk(L.MIDI_X - L.MIDI_W / 2 - 1.5, L.HC_FUSE_Y[k], f"HC{k + 1} OUT M8  MAX 3.0Nm",
+        B.silk(L.HC_X - L.M5_HALF_X0 - 1.2, L.HC_FUSE_Y[k], f"HC{k + 1}  M5 OUT  MIDI<=100A",
                size=1.0, rot=90)
     # info block, version and logo on the TOP side, in the column between H5's screw-head
     # keep-out and J1 (the back stays plain for the heatsink pad)
     x0 = L.CENTER_HOLE[0] + L.H5_KEEP_R + 0.5
-    x1 = L.INPUT_BODY_X - 0.8
+    x1 = min(L.INPUT_BODY_X - 0.8, L.EDGE_HOLE_R[0] - L.H5_KEEP_R - 0.5)   # clear of H7's ring
     cx = (x0 + x1) / 2
     lines = (("FUSE-BUS 28CH", 1.0),
              ("12-24V DC", 1.0),
@@ -522,7 +525,8 @@ def build():
              ("200A HEATSINKED", 0.9),
              ("4L 2oz ALL LAYERS", 0.85),
              ("LED ON = FUSE OK", 0.85),
-             ("H1-H4 = GND", 0.85))
+             ("H1-H4 = GND", 0.85),
+             ("J1 IN M8 MAX 3.0Nm", 0.85))
     # the block (text, logo, version) is centred on J1's centre line, so it sits square in the
     # top cover's J1 window. Its span, from the first line's top to the version text's bottom,
     # measured on the built board: 1.05 below the start y to 33.04 below it.
@@ -533,7 +537,7 @@ def build():
     add_logo(B, cx, y + 8.0, 12.0, layer=pcbnew.F_SilkS, mirror=False)
     B.silk(cx, y + 15.6, VERSION, size=1.4, layer=pcbnew.F_SilkS)
     ybot = L.Y_C + max(L.TM_W / 2, L.INPUT_HALF_Y) + 0.3     # bottom of J1's silk outline
-    B.silk(L.INPUT_X, ybot + 1.3, "github.com/zetabucket/LVDC-BUS", size=0.8, layer=pcbnew.F_SilkS)
+    B.silk(cx, y + 17.4, "github.com/zetabucket/LVDC-BUS", size=0.8, layer=pcbnew.F_SilkS)
     return B
 
 
@@ -548,7 +552,7 @@ def main():
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
     # drill/place origin at the board's bottom-left corner: gerbers and the CPL then share
     # positive, board-relative coordinates (what JLCPCB's placement import expects)
-    b.GetDesignSettings().SetAuxOrigin(pcbnew.VECTOR2I(mm(OX + L.LEFT_X - L.MARGIN), mm(OY + L.BOARD_H + L.MARGIN)))
+    b.GetDesignSettings().SetAuxOrigin(pcbnew.VECTOR2I(mm(OX + L.LEFT_X - L.MARGIN), mm(OY + L.BOARD_H + L.TOP_EXT + L.MARGIN)))
     pcbnew.SaveBoard(OUT, b)
     print("saved", OUT, "| thermal vias:", n)
     print("board", L.OUTER_W, "x", L.OUTER_H)
@@ -559,10 +563,15 @@ def main():
 
 
 def thermal_vias(b):
-    """Grid of tented vias wherever the +12 V pour is solid on all four layers."""
+    """Grid of tented vias wherever the +12 V pour, or a high-current output pour, is solid on
+    all four layers."""
+    return sum(_thermal_vias(b, name) for name in (N.BUS,) + N.HC)
+
+
+def _thermal_vias(b, netname):
     import math
-    net = b.FindNet(N.BUS)
-    zones = [z for z in b.Zones() if not z.GetIsRuleArea() and z.GetNetname() == N.BUS]
+    net = b.FindNet(netname)
+    zones = [z for z in b.Zones() if not z.GetIsRuleArea() and z.GetNetname() == netname]
     rules = [z for z in b.Zones() if z.GetIsRuleArea() and z.GetDoNotAllowVias()]
     pads = [p for fp in b.GetFootprints() for p in fp.Pads()]
     holes = [(fp.GetPosition(), fp) for fp in b.GetFootprints()]
@@ -595,7 +604,8 @@ def thermal_vias(b):
         return True
 
     hot = [fp for fp in b.GetFootprints()
-           if fp.GetReference() == "J1" or "XF-507P" in str(fp.GetFPID().GetLibItemName())]
+           if fp.GetReference() == "J1" or any(k in str(fp.GetFPID().GetLibItemName())
+                                                for k in ("XF-507P", "SAMZO"))]
     boxes = []
     for fp in hot:
         bb = fp.GetBoundingBox(False, False)
