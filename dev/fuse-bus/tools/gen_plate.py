@@ -9,7 +9,7 @@ first) and writes, in board coordinates (origin = board bottom-left = aux origin
   fab_mech/tim_pad/tim_pad.dxf                 0.03" TIM pad outline with the same windows and spacer holes
   docs/heatsink_plate.png                      dimensioned overview with the board outline overlaid
 
-Stack (bottom up): plate 4.76 / 0.5 mm insulating shim washers at H1-H7 (compression stop)
+Stack (bottom up): plate 4.76 / 0.5 mm insulating shim washers at H1-H8 (compression stop)
 + TIM pad 0.76 mm compressed to 0.5 mm / board. Every through-hole pin tail on the board's
 back is live (+12 V bus or an output), so the plate gets a window under each one.
 """

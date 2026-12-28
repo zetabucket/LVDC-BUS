@@ -140,6 +140,53 @@ def tm8626():
     return fp
 
 
+def samzo_m5():
+    """SAMZO 91165401D5 M5 PCB terminal (LCSC C54451086), as on the HVDC-Bus board. Origin at the
+    stud centre, legs along x (10.1 apart) in two rows (5.0 apart). One pad number on all four
+    legs (single-pin symbol). Round 2.5 mm drills (the 1.0 x 1.6 legs need 1.9 mm diagonal)."""
+    name = "SAMZO_91165401D5_M5"
+    fp = new_fp(name, "SAMZO 91165401D5 M5 PCB power terminal, brass H62 tin plated, 11.1 x 9.2 x "
+                f"{L.M5_H} mm, 60 A, 2.5 N*m. 4 legs, drill {L.M5_DRILL} mm on {L.M5_LEG_DX} x "
+                f"{L.M5_LEG_DY} mm. Datasheet lcsc.com C54451086")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            oval_pad(fp, 1, sx * L.M5_LEG_DX / 2, sy * L.M5_LEG_DY / 2,
+                     (L.M5_DRILL, L.M5_DRILL), L.M5_PAD)
+    w, d = L.M5_BODY[0] / 2, L.M5_BODY[1] / 2
+    rect(fp, pcbnew.F_Fab, -w, -d, w, d, 0.1)
+    pw = L.M5_LEG_DX / 2 + L.M5_PAD[0] / 2
+    pd = max(d, L.M5_LEG_DY / 2 + L.M5_PAD[1] / 2)
+    rect(fp, pcbnew.F_CrtYd, -pw - 0.25, -pd - 0.25, pw + 0.25, pd + 0.25, 0.05)
+    rect(fp, pcbnew.F_SilkS, -pw - 0.15, -pd - 0.15, pw + 0.15, pd + 0.15, 0.15)
+    c = pcbnew.FP_SHAPE(fp, pcbnew.SHAPE_T_CIRCLE)
+    c.SetCenter0(V(0, 0))
+    c.SetEnd0(V(2.5, 0))
+    c.SetLayer(pcbnew.F_Fab)
+    c.SetWidth(mm(0.1))
+    fp.Add(c)
+    fp.Reference().SetPos0(V(0, -1.5))
+    fp.Reference().SetLayer(pcbnew.F_Fab)
+    fp.Value().SetPos0(V(0, 1.5))
+    fp.Value().SetLayer(pcbnew.F_Fab)
+    return fp
+
+
+def midi_fuse():
+    """Littelfuse MIDI (498) bolt-down fuse, fitted by the user on J6/J7: no pads, not in the
+    BOM or CPL. It carries the fuse's fab outline and 3D body (so the top cover opens over it).
+    Origin midway between the two holes, fuse along x."""
+    name = "Littelfuse_MIDI_498"
+    fp = new_fp(name, f"Littelfuse MIDI 498 bolt-down fuse, {L.MIDI_PITCH} mm hole centres, M5, "
+                "32 V DC, 30-200 A. Mounting outline only (fitted on two M5 PCB terminals)", ref="F")
+    fp.SetAttributes(pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_POS_FILES | pcbnew.FP_EXCLUDE_FROM_BOM)
+    rect(fp, pcbnew.F_Fab, -L.MIDI_L / 2, -L.MIDI_W / 2, L.MIDI_L / 2, L.MIDI_W / 2, 0.1)
+    fp.Reference().SetPos0(V(0, 0))
+    fp.Reference().SetLayer(pcbnew.F_Fab)
+    fp.Value().SetPos0(V(0, 1.5))
+    fp.Value().SetLayer(pcbnew.F_Fab)
+    return fp
+
+
 def db252(poles=10):
     """Dorabo DB252-5.0. Origin: pole 1 front-row pin, +y towards the back face."""
     name = f"Dorabo_DB252-5.0-{poles}P"
@@ -257,6 +304,8 @@ MODELS = {
     "XFCN_XF-508PVS-B-B-R_ATM": ["XFCN_XF-508PVS-B-B-R_ATM.step"],
     "LED_0402_1005Metric": ["LED_0402_1005Metric.step"],
     "R_0603_1608Metric": ["R_0603_1608Metric.step"],
+    "SAMZO_91165401D5_M5": ["SAMZO_91165401D5_M5.step"],
+    "Littelfuse_MIDI_498": ["Littelfuse_MIDI_498.step"],
 }
 
 
@@ -276,6 +325,8 @@ def main():
     os.makedirs(LIB)
     fps = [
         tm8626(),
+        samzo_m5(),
+        midi_fuse(),
         kf207(4, "B"),
         db252(10),
         xf507p_a(),

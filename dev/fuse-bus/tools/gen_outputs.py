@@ -41,7 +41,7 @@ def jlc():
     kdir = FAB
     groups = OrderedDict()
     for c in N.components():
-        if c["ref"].startswith("H"):
+        if c["ref"].startswith("H") or not c.get("fitted", True):
             continue
         comment = {"Device:R": N.R_VALUE, "Device:LED": "LED blue 0402"}.get(c["symbol"], c["mpn"])
         key = (comment, c["footprint"].split(":")[1], c["mpn"])
@@ -62,7 +62,7 @@ def jlc():
     rows = []
     for fp in b.GetFootprints():
         ref = fp.GetReference()
-        if ref.startswith("H"):
+        if ref.startswith("H") or not len(fp.Pads()):
             continue
         xs = [p.GetPosition().x for p in fp.Pads()]
         ys = [p.GetPosition().y for p in fp.Pads()]

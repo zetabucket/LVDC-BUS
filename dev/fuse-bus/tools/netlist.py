@@ -7,6 +7,7 @@ ROOT_UUID = str(uuid.uuid5(NS, "root-sheet"))
 
 BUS = "+12V"
 GND = "GND"
+DCDC = "/DCDC_IN"     # isolated M5 stud: DC-DC / charger ring lug and the MIDI fuse input end
 
 R_VALUE = "15k"
 LED_VALUE = "Blue 0402 (XL-1005UBC)"
@@ -44,6 +45,20 @@ def components():
                       footprint="FuseBus:XFCN_TM86260206-2000_M8",
                       symbol="Connector_Generic:Conn_01x02",
                       pins={"1": BUS, "2": BUS}, mpn="XFCN TM86260206-2000"))
+    # DC-DC / charger input through a MIDI fuse: J6 on the bus (fuse output end), J7 isolated
+    # (fuse input end + the DC-DC / charger ring lug). F29 is the user-fitted fuse: outline and
+    # 3D body only, no pads, not in the BOM or CPL.
+    comps.append(dict(ref="J6", value="91165401D5 M5 (MIDI OUT, +12V)",
+                      footprint="FuseBus:SAMZO_91165401D5_M5",
+                      symbol="Connector_Generic:Conn_01x01",
+                      pins={"1": BUS}, mpn="SAMZO 91165401D5"))
+    comps.append(dict(ref="J7", value="91165401D5 M5 (DCDC/CHG IN)",
+                      footprint="FuseBus:SAMZO_91165401D5_M5",
+                      symbol="Connector_Generic:Conn_01x01",
+                      pins={"1": DCDC}, mpn="SAMZO 91165401D5"))
+    comps.append(dict(ref="F29", value="MIDI 498 <=60A (user fitted)",
+                      footprint="FuseBus:Littelfuse_MIDI_498",
+                      symbol="Device:Fuse", pins={}, mpn="-", fitted=False))
     term = {"J2": ("KF207RB-10.16-4P", "Kefa_KF207RB-10.16-4P", 4, "Conn_01x04", "Kefa"),
             "J3": ("KF207RB-10.16-4P", "Kefa_KF207RB-10.16-4P", 4, "Conn_01x04", "Kefa"),
             "J4": ("DB252-5.0-10P-BK", "Dorabo_DB252-5.0-10P", 10, "Conn_01x10", "Dorabo"),
@@ -76,7 +91,7 @@ def components():
     for k in range(1, 5):
         comps.append(dict(ref=f"H{k}", value="M3 GND", footprint="FuseBus:MountingHole_3.2mm_M3_Pad7.6",
                           symbol="Mechanical:MountingHole_Pad", pins={"1": GND}, mpn="-"))
-    for ref in ("H5", "H6", "H7"):   # H5 centre; H6/H7 heatsink clamp screws, left/right edge
+    for ref in ("H5", "H6", "H7", "H8"):   # H5 centre; H6 left edge, H7/H8 right edge either side of the MIDI fuse
         comps.append(dict(ref=ref, value="M3", footprint="FuseBus:MountingHole_3.2mm_M3",
                           symbol="Mechanical:MountingHole", pins={}, mpn="-"))
     for c in comps:
@@ -92,6 +107,7 @@ LCSC = {
     "15k 1% 0603": "C22809",                # UNI-ROYAL 0603WAF1502T5E, JLC basic part
     "XINGLIGHT XL-1005UBC": "C22355736",    # XINGLIGHT 0402 blue, Vf 3.3 V
     "XFCN TM86260206-2000": "C45384762",
+    "SAMZO 91165401D5": "C54451086",
     "Kefa KF207RB-10.16-4P": "C2975094",
     "Dorabo DB252-5.0-10P-BK": "C5454557",
 }

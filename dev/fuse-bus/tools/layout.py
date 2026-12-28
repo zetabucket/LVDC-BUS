@@ -48,6 +48,25 @@ TM_PAD = (6.4, 8.4)      # pads of one leg merge (same net)
 TM_TAB_W = 4.75
 TM_TAB_L = 4.0
 
+# DC-DC / charger input: a Littelfuse MIDI (498) bolt-down fuse on two M5 PCB terminals.
+# SAMZO 91165401D5 (LCSC C54451086), as on the HVDC-Bus board: brass H62, tin plated, body
+# 11.1 x 9.2, 6.5 above the board, four legs 1.0 x 1.6 in dia 2.5 round holes 10.1 (x) x
+# 5.0 (y) apart (maker layout, drawing 91165-P025). 60 A, screw torque 2.5 N*m.
+# J6 sits on the +12 V bus (fuse output end), J7 is isolated (fuse input end, clamped
+# together with the DC-DC / charger ring lug). MIDI: holes 30 mm apart, M5, 41 x 12 x 8.3.
+M5_BODY = (11.1, 9.2)
+M5_H = 6.5
+M5_LEG_DX = 10.1
+M5_LEG_DY = 5.0
+M5_LEG = (1.0, 1.6)
+M5_DRILL = 2.5
+M5_PAD = (3.8, 4.0)
+M5_HALF_X = M5_LEG_DY / 2 + M5_PAD[0] / 2          # pad extent across the board (x), rot 90: 4.4
+M5_HALF_Y = M5_LEG_DX / 2 + M5_PAD[1] / 2          # along the fuse (y): 7.05
+MIDI_PITCH = 30.0
+MIDI_L, MIDI_W, MIDI_H = 41.0, 12.0, 8.3
+MIDI_TAB_T = 0.6
+
 # Dorabo DB252-5.0-10P (LCSC C5454557): 5 mm pitch, 45 deg entry, lever,
 # 1.5 mm2 / AWG 16, UL 10 A / IEC 17.5 A. Two pins per pole, one in each row.
 # Body 11.05 deep, 12.7 tall, N x 5 + 1.5 long. Datasheet: lcsc.com/datasheet/C5454557.pdf
@@ -174,7 +193,7 @@ INNER_OUT_Y = INNER_TOP + K3568_PRE
 INNER_BUS_Y = INNER_OUT_Y + K3568_AX
 INNER_BOT = INNER_BUS_Y + K3568_POST
 
-BOARD_W = ATM_TERM_R + 0.3 + HOLE_KEEP_R - HOLE_C   # right hole keep-out clears J4/J5
+CORE_W = ATM_TERM_R + 0.3 + HOLE_KEEP_R - HOLE_C    # right hole keep-out clears J4/J5
 # Input terminal on the right edge, centred on the bus line in the gap between the
 # top and bottom ATM rows, its outer face 0.8 mm in from the inner frame edge.
 # J1 is turned 90 deg: legs run across the board (x), slot rows sit above and below.
@@ -183,22 +202,35 @@ INPUT_HALF_Y = TM_ROW / 2 + TM_PAD[0] / 2            # pad extent from the stud,
 # Heatsink clamp screws in the +12 V bus at mid-height on the left and right edges (in line
 # with the corner holes), same copper-free ring as H5. J1 sits inboard of the right one.
 EDGE_HOLE_L = (HOLE_C, None)
-EDGE_HOLE_R = (BOARD_W - HOLE_C, None)
-INPUT_X = EDGE_HOLE_R[0] - H5_KEEP_R - 0.6 - INPUT_HALF_X  # terminal centre
+INPUT_X = CORE_W - HOLE_C - H5_KEEP_R - 0.6 - INPUT_HALF_X  # terminal centre (where the old mid-height H7 sat)
 INPUT_BODY_X = INPUT_X - max(TM_D / 2, INPUT_HALF_X)  # inboard face
+# ATM holder columns: the first stays where the MAXI holders allow, the rest spread to the
+# right so the strips and bus fingers that pass between staggered holders get wider. The
+# last holder's bus pads stay >= 2 mm inside the GND ring (pitch 5.6 vs the 5.0 terminal).
+ATM_HOLD_PITCH = 5.6
+ATM_HOLD_X = [ATM_COL0 + i * ATM_HOLD_PITCH for i in range(10)]
+# MIDI strip right of J1: J6 (bus end) above the bus line, J7 (isolated input end) below,
+# MIDI_PITCH apart, terminals turned 90 deg (legs 5.0 across x, 10.1 along y). The 41 mm fuse
+# is a hair longer than the 40.8 mm gap between the inner ATM holders, so it sits outboard of
+# the last holder column. The top cover opens over it with a curtain wall all round (like
+# J1), so between the last holder's pads and the fuse body there is room for: 0.3 part
+# clearance + 1.2 curtain + 0.65 draft run-in + 1.0 opening clearance (+0.25 margin).
+MIDI_X = ATM_HOLD_X[-1] + K3588_PAD_Y + K3588_PAD[1] / 2 + 3.4 + MIDI_W / 2
+BOARD_W = MIDI_X + MIDI_W / 2 + 0.8   # fuse body 0.8 inside the inner frame line
 GND_X_LEFT = RING_OUT
 GND_X_RIGHT = BOARD_W - RING_OUT
 OUTER_W = BOARD_W + 2 * MARGIN
 OUTER_H = BOARD_H + 2 * MARGIN
 GND_X_MID = MAXI_TERM_R_BOT + 0.3                       # jog between the two terminals
 
-# ATM holder columns: the first stays where the MAXI holders allow, the rest spread to the
-# right so the strips and bus fingers that pass between staggered holders get wider. The
-# last holder's bus pads stay >= 2 mm inside the GND ring (pitch 5.6 vs the 5.0 terminal).
-ATM_HOLD_PITCH = 5.6
-ATM_HOLD_X = [ATM_COL0 + i * ATM_HOLD_PITCH for i in range(10)]
 EDGE_HOLE_L = (EDGE_HOLE_L[0], Y_C)
-EDGE_HOLE_R = (EDGE_HOLE_R[0], Y_C)
+# Right-edge clamp screws H7 / H8 flank the MIDI fuse (a single mid-height one would sit
+# under it): each flange nut stays 6.5 mm (nut 4.0 + cover guard 2.5) outside the cover's
+# opening round the fuse (fuse end + 1.0 clearance + 0.65 curtain draft run-in), so the
+# chassis-GND nuts stay covered.
+RIGHT_HOLE_DY = MIDI_L / 2 + 1.0 + 0.65 + 4.0 + 2.5 + 0.5
+EDGE_HOLES_R = [(BOARD_W - HOLE_C, Y_C - RIGHT_HOLE_DY), (BOARD_W - HOLE_C, Y_C + RIGHT_HOLE_DY)]
+MIDI_Y = (Y_C - MIDI_PITCH / 2, Y_C + MIDI_PITCH / 2)   # J6 (bus), J7 (isolated)
 CENTER_HOLE = (MAXI_X[3] + K3555_FUSE_W / 2 + H5_KEEP_R + 0.4, Y_C)
 
 

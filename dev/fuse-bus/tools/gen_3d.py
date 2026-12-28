@@ -8,6 +8,7 @@
 Models use KiCad 3D coordinates: X = footprint x, Y = -footprint y, Z up from the board.
 Requires: pip install cadquery
 """
+import math
 import os
 import sys
 import urllib.request
@@ -103,6 +104,47 @@ def tm8626():
     save(asm, name + ".step")
 
 
+def samzo_m5():
+    """SAMZO 91165401D5 M5 PCB terminal: tinned brass block 11.1 x 9.2 x 6.5 with an M5 tapped
+    hole, four 1.0 x 1.6 legs. Origin at the stud centre, legs along x."""
+    name = "SAMZO_91165401D5_M5"
+    asm = cq.Assembly(name=name)
+    w, d = L.M5_BODY[0] / 2, L.M5_BODY[1] / 2
+    blk = box(-w, w, -d, d, 0, L.M5_H)
+    blk = blk.cut(cq.Workplane("XY").circle(2.1).extrude(L.M5_H + 2).translate((0, 0, -1)))
+    asm.add(blk, color=BRASS_TIN, name="block")
+    lw, ll = L.M5_LEG[0] / 2, L.M5_LEG[1] / 2
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * L.M5_LEG_DX / 2, sy * L.M5_LEG_DY / 2
+            asm.add(box(x - ll, x + ll, y - lw, y + lw, -3.0, 0.1), color=BRASS_TIN,
+                    name=f"leg{sx}_{sy}")
+    save(asm, name + ".step")
+
+
+def midi_fuse():
+    """Littelfuse MIDI 498 fitted on the two M5 terminals, with M5 x 10 hex screws and washers:
+    0.8 mm tabs on the terminal tops (z = M5_H), clear housing 16 x 12 x 8.3, holes
+    MIDI_PITCH apart. Origin midway between the holes, fuse along x."""
+    name = "Littelfuse_MIDI_498"
+    asm = cq.Assembly(name=name)
+    z0, t = L.M5_H, 0.8
+    hp = L.MIDI_PITCH / 2
+    tab = box(-L.MIDI_L / 2, L.MIDI_L / 2, -L.MIDI_W / 2, L.MIDI_W / 2, z0, z0 + t)
+    for sx in (-1, 1):
+        tab = tab.cut(cq.Workplane("XY").circle(2.75).extrude(t + 2).translate((sx * hp, 0, z0 - 1)))
+    asm.add(tab, color=BRASS_TIN, name="tabs")
+    asm.add(box(-8, 8, -L.MIDI_W / 2, L.MIDI_W / 2, z0, z0 + L.MIDI_H), color=MAXI_RED, name="housing")
+    for sx in (-1, 1):
+        x = sx * hp
+        wsh = cq.Workplane("XY").circle(5.0).circle(2.75).extrude(1.0).translate((x, 0, z0 + t))
+        asm.add(wsh, color=GREY, name=f"washer{sx}")
+        head = cq.Workplane("XY").polygon(6, 8.0 / math.cos(math.pi / 6)).extrude(3.5) \
+            .translate((x, 0, z0 + t + 1.0))
+        asm.add(head, color=GREY, name=f"screw{sx}")
+    save(asm, name + ".step")
+
+
 def db252(poles=10):
     """Dorabo DB252-5.0: black body 11.05 deep x 12.7 tall, 45 deg entry, orange levers."""
     name = f"Dorabo_DB252-5.0-{poles}P"
@@ -174,6 +216,8 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     fetch_stock()
     tm8626()
+    samzo_m5()
+    midi_fuse()
     kf207(4, "B")
     db252(10)
     xf507p_a()

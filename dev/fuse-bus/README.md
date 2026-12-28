@@ -7,12 +7,13 @@ connection, and a "fuse present" LED on every output.
 
 | | |
 |---|---|
-| Board | 116.3 × 152.9 mm, 4 layers, **2 oz (70 µm) copper on every layer**, 1.6 mm FR4, ENIG |
+| Board | 130.3 × 152.9 mm, 4 layers, **2 oz (70 µm) copper on every layer**, 1.6 mm FR4, ENIG |
 | Input | J1, XFCN TM86260206-2000 M8 solder power terminal (LCSC C45384762). One M8 ring lug, right edge, centred between the two ATM rows |
+| DC-DC / charger input | J6 + J7, two SAMZO 91165401D5 M5 PCB terminals (LCSC C54451086, 60 A, 2.5 N·m) 30 mm apart on the right edge, carrying a user-fitted Littelfuse MIDI (498) bolt-down fuse. J6 is on the +12 V bus (fuse output end). J7 is isolated on its own pour (net DCDC_IN): the DC-DC or charger ring lug clamps on it under the fuse's input tab. Lets a DC-DC converter or charger feed the bus through its own fuse |
 | MAXI outputs | 8 × XFCN XF-507P-A through-hole holders (LCSC C5249802) → J2 (top-left) and J3 (bottom-left), Kefa KF207RB-10.16-4P (LCSC C2975094), 4 poles each |
 | ATM outputs | 20 × XFCN XF-508PVS-B-B-R SMT holders (LCSC C42419935) → J4 (top-right) and J5 (bottom-right), Dorabo DB252-5.0-10P-BK (LCSC C5454557), 10 poles each |
 | Indicators | 28 × (15 kΩ 0603 + XINGLIGHT XL-1005UBC blue 0402 LED (LCSC C22355736)) from each output to GND |
-| Mounting | 4 × M3 plated corner holes (Ø3.2 mm) (GND), joined by a 1.0 mm GND ring around the perimeter, + 3 × M3 non-plated holes in the +12 V bus (Ø3.2 mm): H5 centre, H6/H7 at mid-height on the left and right edges to clamp the board flat onto the heatsink TIM pad. Each has a 12 mm copper-free ring on the outer layers; metal M3 OK with a washer ≤ 10 mm OD |
+| Mounting | 4 × M3 plated corner holes (Ø3.2 mm) (GND), joined by a 1.0 mm GND ring around the perimeter, + 4 × M3 non-plated holes in the +12 V bus (Ø3.2 mm): H5 centre, H6 at mid-height on the left edge, H7/H8 on the right edge either side of the MIDI fuse, to clamp the board flat onto the heatsink TIM pad. Each has a 12 mm copper-free ring on the outer layers; metal M3 OK with a washer ≤ 10 mm OD |
 
 The bottom silkscreen carries the version mark "LVBussy v0.6" next to a sad-fumo
 logo traced from a photo (`tools/fumo_art.py`, vector copy in `docs/sad_fumo.svg`).
@@ -64,6 +65,7 @@ Change `VERSION` in `tools/gen_pcb.py` to bump it.
 | Path | Limit | Set by |
 |---|---|---|
 | Input (J1) | **100 A nominal; about 200 A heatsinked (calculated, not tested)** | Set by the board copper (2 oz on all 4 layers), not by J1. The 200 A figure is a hand calculation for a 30 °C heatsink on the back through a 1 mm, 2 W/m·K insulating pad, with the thermal vias counted as margin. Keep the upstream fuse at 100 A or less until a loaded board has been checked with a thermal camera. Order 2 oz inner layers as well (JLC's default inner copper is thinner). The XFCN terminal is rated 300 A. Use a ring lug and cable sized for the upstream fuse. XFCN specifies only **3.0 N·m** on the clinched M8 nut, well under a normal M8 torque, so use a spring washer and do not over-torque. |
+| DC-DC / charger input (J6/J7) | **60 A MIDI fuse max, about 50 A continuous** | The SAMZO M5 terminals are rated 60 A and 2.5 N·m. Littelfuse specifies 4.5 ± 1 N·m for an M5 MIDI joint, so the fuse joint runs under-torqued at the terminal's limit: use a spring or Belleville washer and re-check it. Size the fuse to the DC-DC or charger cable, not to the board. |
 | Bus at the MAXI/ATM seam (around H5) | ~100 A into the MAXI group | Narrowest bus cross-section (outer layers keep a 6.0 mm-radius screw/washer clearance) |
 | MAXI channel | **40 A fuse max, 32 A continuous** | XFCN XF-507P-A holder is rated 50 A by the maker, with no UL listing, so it is held to 40 A. Its four Ø4.2 mm plated pins tie all four copper layers directly. |
 | ATM channel | **10 A fuse max, 8 A continuous** | Dorabo DB252 terminal is UL 10 A (IEC 17.5 A) and takes 1.5 mm² / AWG 16 wire at most. The XF-508PVS holder (30 A maker rating) and the copper would allow 20 A. |

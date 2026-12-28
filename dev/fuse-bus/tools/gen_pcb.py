@@ -35,6 +35,7 @@ SPOKE_W = {                     # thermal spoke width per footprint (mm)
     "XFCN_XF-507P-A_MAXI": 2.0,     # 40 A per clip, 2 pins
     "Kefa_KF207RB-10.16-4P": 1.5,   # 40 A per pole, 2 pins
     "Dorabo_DB252-5.0-10P": 1.0,    # 10 A per pole, 2 pins
+    "SAMZO_91165401D5_M5": 2.0,     # 60 A, 4 legs
 }
 VIA_D, VIA_DRILL = 0.65, 0.35     # stitching vias for the SMT fuse holder pads
 # Thermal via grid in the +12 V bus: ties all four 2 oz layers together and carries heat
@@ -284,6 +285,10 @@ def build():
 
     # ---------------------------------------------------------- terminals
     B.place(comps["J1"], L.INPUT_X, L.Y_C, 90)
+    # MIDI fuse for the DC-DC / charger input: J6 (bus end) above, J7 (isolated) below
+    B.place(comps["J6"], L.MIDI_X, L.MIDI_Y[0], 90)
+    B.place(comps["J7"], L.MIDI_X, L.MIDI_Y[1], 90)
+    B.place(comps["F29"], L.MIDI_X, L.Y_C, 90)
     B.place(comps["J2"], L.MAXI_POLE_X[0] - L.KF_MID, L.MAXI_FRONT_Y, 0)
     B.place(comps["J3"], L.MAXI_POLE_X[3] + L.KF_MID, my(L.MAXI_FRONT_Y), 180)
     B.place(comps["J4"], L.ATM_COL_X[0], L.ATM_FRONT_Y, 0)
@@ -303,7 +308,7 @@ def build():
     B.keepout_circle(*L.CENTER_HOLE, L.H5_KEEP_IN, [pcbnew.In1_Cu, pcbnew.In2_Cu])
     # heatsink clamp screws on the left/right edges: +12 V pour pulled back like H5. The GND
     # ring may pass under the washer (screw and heatsink are chassis GND), so tracks are allowed.
-    for ref, pos in (("H6", L.EDGE_HOLE_L), ("H7", L.EDGE_HOLE_R)):
+    for ref, pos in (("H6", L.EDGE_HOLE_L), ("H7", L.EDGE_HOLES_R[0]), ("H8", L.EDGE_HOLES_R[1])):
         B.place(comps[ref], *pos, 0)
         B.keepout_circle(*pos, L.H5_KEEP_R, [pcbnew.F_Cu, pcbnew.B_Cu], tracks=False)
         B.keepout_circle(*pos, L.H5_KEEP_IN, [pcbnew.In1_Cu, pcbnew.In2_Cu], tracks=False)
@@ -456,6 +461,18 @@ def build():
     xi = L.INPUT_X + L.INPUT_HALF_X + 1.0     # pour ends just past J1's outboard pads
     B.zone([(xr - 1.0, yi), (xi, yi), (xi, my(yi)), (xr - 1.0, my(yi))],
            N.BUS, priority=1, name="BUS_IN")
+    # J6 (MIDI fuse output end) hangs off BUS_IN: the pour runs on right of J1 and up round J6,
+    # stopping 1.0 mm short of the bus line. Worst case the fuse feeds 60 A back INTO the bus.
+    xo = L.MIDI_X + L.M5_HALF_X + 1.0
+    yt = L.MIDI_Y[0] - L.M5_HALF_Y - 1.0
+    B.zone([(xi - 1.0, yt), (xo, yt), (xo, L.Y_C - 1.0), (xi - 1.0, L.Y_C - 1.0)],
+           N.BUS, priority=1, name="BUS_MIDI")
+    # J7 (fuse input end + DC-DC / charger lug) gets its own isolated pour on all four layers,
+    # well clear of the bus: 0.6 mm zone clearance is the minimum, the layout gives far more.
+    xd = xr + 1.5
+    yd = L.MIDI_Y[1] - L.M5_HALF_Y - 1.0
+    B.zone([(xd, yd), (xo, yd), (xo, my(yt)), (xd, my(yt))],
+           N.DCDC, priority=2, name="DCDC_IN")
     for idx in range(0, 10, 2):       # fingers to the outer ATM holders
         c = L.ATM_HOLD_X[idx]
         y = L.OUTER_BUS_Y
@@ -477,7 +494,14 @@ def build():
         x = L.MAXI_POLE_X[idx] if kind == "MAXI" else L.ATM_COL_X[idx]
         y = L.NUM_OUT if half == "top" else my(L.NUM_OUT)
         B.silk(x, y, ch, size=2.0 if kind == "MAXI" else 1.6)
-    B.silk(L.BOARD_W - L.NUM_OUT, L.Y_C + 14.0, "+12-24V", size=1.6, rot=90)   # clear of H7
+    # MIDI fuse strip: what each stud is, beside it on the J1 side (inside the cover's opening,
+    # clear of the fuse body), and the fuse rating and screw torque between the studs (seen
+    # with the fuse off)
+    xl_ = L.MIDI_X - L.MIDI_W / 2 - 0.9
+    B.silk(xl_, L.MIDI_Y[0], "FUSE OUT +12V", size=1.0, rot=90)
+    B.silk(xl_, L.MIDI_Y[1], "DC-DC/CHG IN", size=1.0, rot=90)
+    B.silk(L.MIDI_X - 0.8, L.Y_C, "MIDI <=60A", size=1.0, rot=90)
+    B.silk(L.MIDI_X + 0.8, L.Y_C, "M5 2.5Nm", size=1.0, rot=90)
     # info block, version and logo on the TOP side, in the column between H5's screw-head
     # keep-out and J1 (the back stays plain for the heatsink pad)
     x0 = L.CENTER_HOLE[0] + L.H5_KEEP_R + 0.5
