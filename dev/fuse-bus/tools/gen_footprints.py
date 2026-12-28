@@ -141,25 +141,24 @@ def tm8626():
 
 
 def samzo_m5():
-    """SAMZO 91165401D5 M5 PCB terminal (LCSC C54451086), as on the HVDC-Bus board. Origin at the
-    stud centre, legs along x (10.1 apart) in two rows (5.0 apart). One pad number on all four
-    legs (single-pin symbol). Round 2.5 mm drills (the 1.0 x 1.6 legs need 1.9 mm diagonal)."""
-    name = "SAMZO_91165401D5_M5"
-    fp = new_fp(name, "SAMZO 91165401D5 M5 PCB power terminal, brass H62 tin plated, 11.1 x 9.2 x "
-                f"{L.M5_H} mm, 60 A, 2.5 N*m. 4 legs, drill {L.M5_DRILL} mm on {L.M5_LEG_DX} x "
-                f"{L.M5_LEG_DY} mm. Datasheet lcsc.com C54451086")
+    """SAMZO 14580400M5 M5 PCB terminal (LCSC C32710809), 110 A. Origin at the stud centre,
+    six legs in two columns 13.0 apart (x), 6.25 apart along each column (y). One pad number
+    on all six legs (single-pin symbol). Round 2.7 mm drills (the maker's 2.5 equals the
+    1.5 x 2.0 leg diagonal, so it would bind at the low end of the plating tolerance)."""
+    name = "SAMZO_14580400M5"
+    fp = new_fp(name, "SAMZO 14580400M5 M5 PCB solder terminal, brass H65 tin plated, U-strap "
+                f"14.5 x 14.5 x {L.M5_H} mm, press-riveted M5 nut, 110 A. 6 legs, drill {L.M5_DRILL} "
+                f"mm, columns {L.M5_LEG_DX} mm apart, legs {L.M5_LEG_PITCH} mm apart. "
+                "Drawing 145-P001, datasheet lcsc.com C32710809")
     for sx in (-1, 1):
-        for sy in (-1, 1):
-            oval_pad(fp, 1, sx * L.M5_LEG_DX / 2, sy * L.M5_LEG_DY / 2,
-                     (L.M5_DRILL, L.M5_DRILL), L.M5_PAD)
-    for p in fp.Pads():
-        p.SetDrillShape(pcbnew.PAD_DRILL_SHAPE_CIRCLE)       # round holes, not zero-length slots
+        for k in (-1, 0, 1):
+            tht_pad(fp, 1, sx * L.M5_LEG_DX / 2, k * L.M5_LEG_PITCH, L.M5_DRILL, L.M5_PAD[0])
     w, d = L.M5_BODY[0] / 2, L.M5_BODY[1] / 2
     rect(fp, pcbnew.F_Fab, -w, -d, w, d, 0.1)
-    pw = L.M5_LEG_DX / 2 + L.M5_PAD[0] / 2
-    pd = max(d, L.M5_LEG_DY / 2 + L.M5_PAD[1] / 2)
+    pw = max(w, L.M5_HALF_X0)
+    pd = max(d, L.M5_HALF_Y0)
     rect(fp, pcbnew.F_CrtYd, -pw - 0.25, -pd - 0.25, pw + 0.25, pd + 0.25, 0.05)
-    rect(fp, pcbnew.F_SilkS, -pw - 0.15, -pd - 0.15, pw + 0.15, pd + 0.15, 0.15)
+    # no silk outline: the pads fill the footprint and the studs stand in the bus pour
     c = pcbnew.FP_SHAPE(fp, pcbnew.SHAPE_T_CIRCLE)
     c.SetCenter0(V(0, 0))
     c.SetEnd0(V(2.5, 0))
@@ -290,10 +289,11 @@ def stock(lib, name, new=None):
 
 
 def mh_pad():
-    """M3 plated hole with a 7.6 mm ring (washer/standoff contact for the GND path)."""
-    fp = stock("MountingHole.pretty", "MountingHole_3.2mm_M3_Pad", "MountingHole_3.2mm_M3_Pad7.6")
+    """M3 plated hole with a 7.0 mm ring, the size of the DIN 125 washer that makes the GND
+    contact (washer + hex nut on top, 7.0 mm OD)."""
+    fp = stock("MountingHole.pretty", "MountingHole_3.2mm_M3_Pad", "MountingHole_3.2mm_M3_Pad7.0")
     for p in fp.Pads():
-        p.SetSize(V(7.6, 7.6))
+        p.SetSize(V(7.0, 7.0))
     fp.Reference().SetLayer(pcbnew.F_Fab)       # no room for silk text beside the ring
     return fp
 
@@ -306,7 +306,7 @@ MODELS = {
     "XFCN_XF-508PVS-B-B-R_ATM": ["XFCN_XF-508PVS-B-B-R_ATM.step"],
     "LED_0402_1005Metric": ["LED_0402_1005Metric.step"],
     "R_0603_1608Metric": ["R_0603_1608Metric.step"],
-    "SAMZO_91165401D5_M5": ["SAMZO_91165401D5_M5.step"],
+    "SAMZO_14580400M5": ["SAMZO_14580400M5.step"],
     "Littelfuse_MIDI_498": ["Littelfuse_MIDI_498.step"],
 }
 

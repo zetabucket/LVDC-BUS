@@ -15,47 +15,46 @@ sizes and radii directly. `tools/arcfit.py` rebuilds them from the 2D outlines.
 
 | Folder | Part | Qty | Material / process | Files |
 |---|---|---|---|---|
-| `heatsink_plate/` | Heatsink and mounting plate | 1 | 3/16" (4.76 mm) 5052-H32, laser cut. Secondary ops: 6x 90° countersinks to 6.3 mm on the heatsink face, press in 6x PEM studs | `heatsink_plate.step`, `heatsink_plate.dxf` |
+| `heatsink_plate/` | Heatsink and mounting plate | 1 | 3/16" (4.76 mm) 5052-H32, laser cut. Secondary op: press in 7x PEM studs | `heatsink_plate.step`, `heatsink_plate.dxf` |
 | `tim_pad/` | Thermal pad | 1 | 0.03" (0.76 mm) gap pad, die or knife cut. Compresses to 0.5 mm at the shims | `tim_pad.step`, `tim_pad.dxf` |
-| `top_cover/` | Top cover | 1 | Clear PETG or PC, printed or moulded. 5° draft, pull +Z | `top_cover.step`, `top_cover.stl` |
-| `assembly/` | Full assembly | - | `snbussy_assembly.step` is the whole unit in position (board bottom at z = 0): the PCBA with KiCad's colours and one node per reference designator, the TIM (compressed to 0.5 mm), plate, cover, 6 PEM studs, 6 nylon washers, 6 flange nuts and 6 cover screws. `pcba.step` is KiCad's board export on its own | `snbussy_assembly.step`, `pcba.step` |
+| `top_cover/` | Top cover | 1 | Clear PETG or PC, printed or moulded. 5° draft on the walls, pull +Z | `top_cover.step`, `top_cover.stl` |
+| `assembly/` | Full assembly | - | `snbussy_assembly.step` is the whole unit in position (board bottom at z = 0): the PCBA with KiCad's colours and one node per reference designator, the TIM (compressed to 0.5 mm), plate, cover and all the hardware below. `pcba.step` is KiCad's board export on its own | `snbussy_assembly.step`, `pcba.step` |
 
-## Bought hardware (McMaster-Carr)
-These are in the assembly STEP, modelled to catalogue dimensions without threads.
+## Bought hardware
+These are in the assembly STEP, modelled to catalogue dimensions without threads. One set per
+clamp stud, at H1-H7.
 
-| Item | Qty | McMaster |
+| Item | Qty | Part |
 |---|---|---|
-| PEM FHS-M3-12 flush-head stud, 18-8 | 6 | 93580A698 |
-| M3 flange nut, 18-8, plain flange | 6 | 93033A107 |
-| M3 nylon washer, 3.2 ID x 6.0 OD x 0.5-0.7 (TIM stop and isolator) | 6 | 95610A704 |
-| M3 x 12 Torx flat-head thread-forming screw for plastic, 18-8 (cover) | 6 | 95893A192 |
-
-McMaster's own STEP models for these can be downloaded from each part's page.
+| PEM FHS-M3-16 flush-head stud, 18-8 (16 mm long) | 7 | PEM FHS-M3-16 (McMaster number still to confirm) |
+| M3 nylon washer, 3.2 ID x 6.0 OD x 0.5-0.7 (TIM stop and isolator) | 7 | McMaster 95610A704 |
+| DIN 125 M3 washer, 3.2 x 7.0 x 0.5, 18-8 (board clamp and cover clamp) | 14 | any DIN 125 / ISO 7089 M3 |
+| ISO 4032 M3 hex nut, 5.5 AF, 18-8 (board clamp and cover clamp) | 14 | any ISO 4032 M3 |
 
 The washer's thickness band (0.5-0.7) sets the TIM gap: 34-8 % compression of a 0.76 mm pad. Nylon creeps under clamp load; for a tighter, creep-free stop, cut 0.5 mm G-10/FR4 or PEI shims.
 
 ## Heatsink plate
-- 5052-H32, 3/16" (4.76 mm), 182.01 x 182.90 mm overall. The body is the top cover's rounded-rectangle footprint plus 1 mm: 2.8 mm past the PCB edge top and bottom, and straight sides 11 mm outboard of the PCB edge, running from ear to ear. Straight tapered corner tabs run out to the M5 holes, with R10 fillets where they meet the body and R6 on the outside corners.
-- M5 mounting, holes 8 mm in from each corner:
+- 5052-H32, 3/16" (4.76 mm), 164.98 x 194.60 mm overall. The body is about 145.6 x 174.2 mm (the PCB plus the cover's skirt plus a small lip), with straight tapered corner ears out to the M5 holes. The ears are as short as the 6 mm tool keep-out round each M5 hole allows: the cover stays clear of an M5 socket-head (8.5 head) or a 10 mm washer, and a hex key reaches it from above.
+- M5 mounting, holes 7 mm in from each plate corner:
   - bottom-left: 5.1 mm round, 4-way locator
   - top-right: 5.1 x 7.1 mm slot aimed at the round hole, 2-way locator
   - top-left, bottom-right: 6.0 mm clearance
-- Board fixing: PEM FHS-M3-12 flush-head studs at H1-H5 and H7, heads flush on the heatsink face, 7.2 mm protruding up. Board goes over the studs, M3 flange nut on top (non-serrated, no washer). Serrated flanges would gouge the H1-H4 ground pads. Hole tolerance is +0.08/-0: ream if the laser can't hold it, and don't deburr (PEM instruction).
-- DXF layers: CUT = cut through; PEM_M3 = 3.0 +0.08/-0 holes for the studs (6x); CSK_M3 = 3.4 mm through, then 90 deg countersink to 6.3 mm on the heatsink face (6x, a secondary op after laser); BOARD_REF = PCB outline, do not cut.
-- Windows under every through-hole pin (F1-F8, J1-J5): pad edge + 1.5 mm, merged where closer than 2 mm.
+- Board fixing: PEM FHS-M3-16 flush-head studs at H1-H7, heads flush on the heatsink face, 11.2 mm protruding up. Board goes over the studs, then a DIN 125 washer and an M3 nut clamp it (steel on the H1-H4 ground pads, which carries the LED ground to the plate). Hole tolerance is +0.08/-0: ream if the laser can't hold it, and don't deburr (PEM instruction).
+- DXF layers: CUT = cut through; PEM_M3 = 3.0 +0.08/-0 holes for the studs (7x); BOARD_REF = PCB outline, do not cut. No countersinks: nothing screws through the plate.
+- Windows under every through-hole pin (F1-F8, J1-J11): pad edge + 1.5 mm, merged where closer than 2 mm.
 
-## Stack
-plate / 0.5 mm nylon washer (isolator) on every stud / TIM 0.76 mm compressed to 0.5 mm (34 %) / PCB. The washers are the compression stop.
+## Stack at each stud
+plate / 0.5 mm nylon washer (isolator) / TIM 0.76 mm compressed to 0.5 mm (34 %) / PCB / DIN 125 washer + M3 nut (board clamp, top at 2.9 mm above the board) / cover boss floor (2.0 mm, resting on that nut) / DIN 125 washer + M3 nut (cover clamp, top at 7.85 mm). The stud tip ends at 9.14 mm, about 2 threads past the cover nut and under the deck top (9.5 mm). The nylon washers are the TIM compression stop.
 
 ## Electrical isolation
-The PCB back copper and the thermal vias are the +12 V bus. The plate is normally chassis ground. The TIM must be an electrically insulating gap pad, and no pin tail or solder fillet may reach the plate. Check every window after assembly and hipot / megger the bus to the plate before power-up.
+The PCB back copper and the thermal vias are the +12 V bus. The plate is normally chassis ground. The TIM must be an electrically insulating gap pad, and no pin tail or solder fillet may reach the plate. Check every window after assembly and hipot / megger the bus to the plate before power-up. H5, H6 and H7 sit in the +12 V pour with 12 mm copper-free rings: keep to the 7 mm washers.
 
 ## Top cover
-- Printed in clear PETG or polycarbonate so the blue LEDs show through. 1.0 mm deck with its underside 7.8 mm above the board (0.4 mm over the ATM holder tops), 1.0 mm skirt.
-- Ribs on the deck top, 1.0 mm wide at the root x 2.0 mm tall, 5 deg draft: a 16 mm grid both ways, a rim rib 0.3 mm back from every opening and one round the deck edge. They go on top because the underside has no room over the ATM holders. Rib tops sit 10.8 mm above the board; the ATM fuses stand to 16.9.
-- One rectangular viewing window over J1 and the silkscreen block beside it (ratings, logo, version). The PCB silk block is centred on J1's centre line, so the window is a single clean rectangle. A 1.2 mm wall hangs from the deck all round this window, down to 0.3 mm off the board (thinner than any loose washer or nut), so hardware dropped at the M8 terminal can't slide into the cavity and bridge parts under the deck. Its faces draft with the opening, and it stays at least 0.9 mm from every part body. It keeps a ribbed web to the ATM rows and stays 2.5 mm off the H5 clamp nut's flange, so the nuts stay guarded.
-- Rounded rectangle (R12 corners) matching the plate: the skirt runs 0.8 mm off the PCB edge top and bottom, and out past the cover-screw bosses left and right, with the bosses standing inside the skirt. The R12 corners keep it at least 6 mm from every plate M5 hole centre, the slotted one included, so an M5 socket-head (8.5 head) or a 10 mm washer drops in and a hex key reaches it from above.
-- 5 deg draft (pull +Z) on the skirt inside and out, every deck opening and the bosses. Only the 2.45 mm thread-forming pilots are straight, per the screw maker's spec (use a core pin, or drill them).
-- A second curtained opening over the high-current output column on the left edge: one plain rectangle over both M8 terminals, both MIDI fuses with their M5 screws, and the four M5 terminals, with the same 1.2 mm wall down to 0.3 mm off the board. It stays 6.5 mm off the H1/H4 corner nuts, so they stay covered.
-- Openings follow every part body that reaches the deck (ATM fuses, MAXI holders, terminals, the M8 input) with 1.0 mm clearance for fuse-puller jaws. The terminal openings run out through the top and bottom edges to keep the wire entries clear.
-- The skirt and six bosses (8.5 mm at the plate, drafting to about 7.5 at the top) stand on the plate outside the PCB. The board has no cover holes.
+- Printed in clear PETG or polycarbonate so the blue LEDs and the silkscreen show through. 1.0 mm deck with its underside 8.5 mm above the board (1.1 mm over the ATM holder tops), 1.0 mm skirt standing on the plate 0.8 mm off the PCB edge, R2.6 corners. Footprint about 142.6 x 172.2 mm.
+- Ribs on the deck top, 1.0 mm wide x 2.0 mm tall: a 16 mm grid both ways, a rim rib 0.3 mm back from every opening and one round the deck edge.
+- Held on the seven clamp studs, no screws through the plate and no bosses outboard of the board. At each stud a 9.6 mm boss hangs from the deck to 1.0 mm above the board (clear of the 0402 / 0603 parts), with an 8.0 mm pocket underneath that fits over the board's washer and nut, a 2.0 mm floor resting on that nut, and a 7.6 mm counterbore from the deck top down to the floor. The cover's washer and nut go down the counterbore: use a thin-wall 5.5 mm nut driver or socket, 7.4 mm OD at most.
+- One stepped opening over J1 and the high-current column (J6-J11, both MIDI fuses and their nuts), curtained all round: a 1.2 mm wall hangs from the deck down to 0.3 mm off the board (thinner than any loose washer or nut), so hardware dropped at the terminals can't slide into the cavity and bridge parts under the deck.
+- At each end of that column the output stud (J8 top, J11 bottom) gets an 18.5 mm wide run-out to the cover edge, cut down to a 7.5 mm sill (just under the 8 mm stud top), so a ring lug and its cable leave along the column without touching the cover. The skirt below the sill keeps the strip right of the column tied to the rest of the cover.
+- A viewing window over the silkscreen block (ratings, logo, version) between H5 and H7, with the same curtain wall down to the board.
+- Openings follow every part body that reaches the deck (ATM fuses, MAXI holders, terminals) with 1.0 mm clearance for fuse-puller jaws. The terminal openings run out through the top and bottom edges, only over the wire entries.
+- The channel LEDs sit in the PCB's edge strip outside the terminal blocks and show through the clear deck.

@@ -29,18 +29,36 @@ J1_XY = None
 MIDI_XY = None
 HC_FUSES = []
 HC_M8S = []
+HC_LEDS = []
 DEV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
 OUT = os.path.join(DEV, "fab_mech", "top_cover")
 DOCS = os.path.join(DEV, "docs")
 
-DECK_Z = 7.8          # deck underside above the board top: 0.4 mm over the ATM holder tops (7.4),
-                      # so the deck laps over the holders and only the fuses come through
+# The cover is held by its own M3 nut on each heatsink stud (H1-H7), at the bottom of a deep
+# counterbore in a boss that hangs from the deck. Under the boss, the board keeps its own
+# DIN 125 washer and M3 nut, so the board clamp stays metal to metal; the boss floor sits on
+# that nut and the cover nut clamps the floor down onto it. PEM FHS-M3-16 studs (16 mm) reach.
+WASHER_T = 0.5         # DIN 125 M3 washer: 3.2 x 7.0 x 0.5
+NUT_T = 2.4            # ISO 4032 M3 hex nut, 5.5 AF
+STUD_TOP = 16.0 - 4.7625 - 0.5 - 1.6   # FHS-M3-16 tip above the board top (plate 3/16", shim, PCB): 9.14
+BOARD_NUT_TOP = WASHER_T + NUT_T       # board clamp nut top above the board: 2.9
+BOSS_POCKET_D = 8.0    # under the floor: room for the board washer (7.0) and nut (6.35 AC)
+BOSS_FLOOR_T = 2.0     # floor between the board nut and the cover nut
+BOSS_FLOOR_Z = BOARD_NUT_TOP + 0.05    # floor underside rests on the board nut
+CB_D = 7.6             # counterbore: cover nut (6.35 AC) and a thin-wall 5.5 mm nut driver (<= 7.4 OD)
+BOSS_WALL = 1.0
+BOSS_R = CB_D / 2 + BOSS_WALL          # 4.8: fits the edge strips beside the MAXI terminals
+BOSS_FOOT = 1.0        # boss skirt stops this far off the board: clears 0402 / 0603 parts
+COVER_SCREW_CLR = 3.4  # stud clearance through the floor
+SCREW_LAND_R = CB_D / 2 + 0.6          # ribs stay off the counterbore
+DECK_Z = 8.5           # deck underside above the board top: 1.1 mm
+                      # over the ATM holder tops (7.4), so the deck laps over the holders
 DECK_T = 1.0          # deck thickness (stiffened by the ribs on top)
 WALL_T = 1.0          # perimeter skirt, standing on the plate outside the PCB
 SKIRT_GAP = 0.8       # skirt inner face to the PCB edge, at the plate
 LOBE_WALL = 1.0       # plastic round each screw boss where it bulges out of the skirt
-COVER_CORNER_R = 12.0 # the cover is a plain rounded rectangle; R12 keeps its corners 6 mm off the M5 holes
+COVER_CORNER_R = 2.6  # rounded rectangle round the PCB: the cavity corner (R1.6) still clears the PCB corner
                       # (the slotted one included) without notching them
 M5_TOOL_R = 6.0       # from any M5 hole centre: SHCS head 8.5 (or a 10 mm washer) + clearance, hex key from above
 RIB_W = 1.0           # rib width at its root (= wall: thick enough to print, 5 deg draft each side)
@@ -48,7 +66,7 @@ RIB_H = 2.0           # rib height above the deck top
 RIB_PITCH = 16.0      # grid of ribs both ways across the deck
 RIB_RIM = 0.3         # rim ribs stand this far back from each opening's edge
 SILK_REACH = 30.0     # silkscreen within this of J1, on its left, gets a viewing window
-NUT_FLANGE = 8.0      # McMaster 93033A107 M3 flange nut
+NUT_FLANGE = 7.0      # M3 DIN 125 washer (7.0 OD) under an M3 hex nut (6.4 across corners)
 NUT_GUARD = 2.5       # windows stay this far from any nut flange
 SILK_CLR = 1.0        # window margin round that silkscreen
 CURTAIN_T = 1.2       # wall hung from the deck round the input (J1) window, down to the board
@@ -58,6 +76,14 @@ PART_CLR = 0.3        # that wall stays at least this far from every part body, 
 DRAFT = 5.0           # degrees, on every wall the mould pulls past (pull direction +Z)
 CUT_CLR = 1.0         # opening clearance round each body that reaches the deck (fuse puller jaws)
 EDGE_RUN = 12.0       # openings this close to the top/bottom edge are terminals: run them out
+import layout as _L
+# terminal wire-entry spans (x, cover frame = layout x + MARGIN - LEFT_X): MAXI J2 / J3, ATM J4 / J5
+_MP = (_L.MAXI_POLE_X[1] - _L.MAXI_POLE_X[0]) / 2
+WIRE_SPANS = [(x + _L.MARGIN - _L.LEFT_X, y + _L.MARGIN - _L.LEFT_X) for x, y in
+              ((_L.MAXI_POLE_X[0] - _MP, _L.MAXI_POLE_X[-1] + _MP),
+               (_L.ATM_COL_X[0] - _L.DB_PITCH / 2, _L.ATM_COL_X[-1] + _L.DB_PITCH / 2))]
+HC_SILL_Z = _L.M5_H - 0.5   # the output run-outs leave the skirt standing up to here (board top = 0)
+HC_LUG_SIDE = 1.0     # extra room each side of an M5 output stud's run-out, for a lug swung a little off-axis
 MIN_WEB = 2.5         # deck strips narrower than this are dropped (they would print badly and snap)
 BOSS_OD = 8.0         # at mid-height: 8.5 at the plate, drafting to ~7.5 at the top
 PILOT_D = 2.45        # McMaster 95893A192 (M3 x 12 Torx flat-head thread-forming for plastic): 41 ga drill
@@ -79,14 +105,17 @@ def board():
     # silkscreen block left of J1 (logo, version, ratings): a viewing window goes over it
     global SILK_WIN, J1_XY, MIDI_XY
     J1_XY = j1x, j1y = xy(b.FindFootprintByReference("J1").GetPosition())
-    # high-current outputs: the MIDI fuses on their M5 studs and the M8 cable terminals beside them
-    global HC_FUSES, HC_M8S, MIDI_XY
+    # high-current outputs: the MIDI fuses on their M5 studs and the M5 cable output terminals beside them
+    global HC_FUSES, HC_M8S, HC_LEDS, MIDI_XY
     HC_FUSES = [xy(f.GetPosition()) for f in b.GetFootprints()
                 if "Littelfuse_MIDI" in str(f.GetFPID().GetLibItemName())]
-    HC_M8S = [xy(f.GetPosition()) for f in b.GetFootprints()
-              if "TM86260206" in str(f.GetFPID().GetLibItemName()) and f.GetReference() != "J1"]
+    HC_M8S = [xy(f.GetPosition()) for f in b.GetFootprints() if f.GetReference() in ("J8", "J11")]
+    HC_LEDS = [xy(f.GetPosition()) for f in b.GetFootprints() if f.GetReference() in ("D29", "D30")]
     MIDI_XY = HC_FUSES[0] if HC_FUSES else None
     items = list(b.GetDrawings())
+    board_items = list(items)
+    hx0 = xy(b.FindFootprintByReference("H5").GetPosition())[0]
+    hx1 = xy(b.FindFootprintByReference("H7").GetPosition())[0]
     for fp in b.GetFootprints():
         items += list(fp.GraphicalItems())
     boxes = []
@@ -95,7 +124,11 @@ def board():
             continue
         bx = d.GetBoundingBox()
         (x0, y1), (x1, y0) = xy(bx.GetOrigin()), xy(bx.GetEnd())
-        if j1x - SILK_REACH < x0 and x1 < j1x - 11 and abs((y0 + y1) / 2 - j1y) < SILK_REACH:
+        if MIDI_XY is None:
+            if j1x - SILK_REACH < x0 and x1 < j1x - 11 and abs((y0 + y1) / 2 - j1y) < SILK_REACH:
+                boxes.append(box(x0, y0, x1, y1))
+        elif d in board_items and hx0 < x0 and x1 < hx1 and abs((y0 + y1) / 2 - j1y) < SILK_REACH:
+            # with the HC column the info block sits between H5 and H7 (board drawings only)
             boxes.append(box(x0, y0, x1, y1))
     SILK_WIN = unary_union(boxes).envelope.buffer(SILK_CLR, join_style=2) if boxes else None
     import gen_plate
@@ -165,10 +198,28 @@ def main():
     big = SKIRT_GAP + WALL_T + 5
     for c in cuts:
         x0, y0, x1, y1 = c.buffer(CUT_CLR, join_style=2).bounds
+        if y1 > h - EDGE_RUN or y0 < EDGE_RUN:
+            # run out only over the wire entries (half a pitch past the outer poles, which also
+            # takes in the status LEDs left of each pole), not a terminal's blank end
+            for a, b in WIRE_SPANS:
+                if a < (x0 + x1) / 2 < b:
+                    x0, x1 = max(x0, a - CUT_CLR), min(x1, b + CUT_CLR)
         if y1 > h - EDGE_RUN:
             ext.append(box(x0, y0, x1, h + big))
         if y0 < EDGE_RUN:
             ext.append(box(x0, -big, x1, y1))
+    # high-current output studs (J8 top, J11 bottom): only 8 mm tall, so a ring lug on one sits
+    # below the deck. Each gets a straight run-out to its end of the cover: deck, curtain and
+    # skirt are cut away down to a sill just under the stud top, so the lug and cable leave along
+    # the column without touching the cover, while the skirt below the sill keeps the strip right
+    # of the column tied to the rest of the cover.
+    hc_runs = []
+    if HC_M8S:
+        import layout as L
+        for jx, jy in HC_M8S:
+            half = L.M5_BODY[0] / 2 + CUT_CLR + HC_LUG_SIDE
+            r = box(jx - half, jy, jx + half, h + big) if jy > h / 2 else box(jx - half, -big, jx + half, jy)
+            hc_runs.append(r)
     holes = unary_union([c.buffer(CUT_CLR, join_style=2) for c in cuts])
     inputs = [p for p in [J1_XY] + HC_FUSES if p is not None]
 
@@ -185,11 +236,20 @@ def main():
         import layout as L
         boxes = [box(mx - L.MIDI_W / 2 + 0.5, my - L.MIDI_L / 2 + 0.5,          # fuses run along y
                      mx + L.MIDI_W / 2 - 0.5, my + L.MIDI_L / 2 - 0.5) for mx, my in HC_FUSES]
-        boxes += [box(jx - L.M8_HALF_X + 0.5, jy - L.M8_HALF_Y + 0.5,
-                      jx + L.M8_HALF_X - 0.5, jy + L.M8_HALF_Y - 0.5) for jx, jy in HC_M8S]
-        # fuses, screws, washers, M5 studs and M8 terminals
+        boxes += [box(jx - L.M5_HALF_X0 + 0.5, jy - L.M5_HALF_Y0 + 0.5,
+                      jx + L.M5_HALF_X0 - 0.5, jy + L.M5_HALF_Y0 - 0.5) for jx, jy in HC_M8S]
+        # (the HC fuse-OK LEDs sit in the edge strip left of the column and show through the
+        # clear deck, like the 28 channel LEDs)
+        # fuses, screws, washers, M5 studs, output studs and LEDs
         mparts = [f for f in FOOTPRINTS if any(f.intersects(g) for g in boxes)]
         mcut = unary_union([f.buffer(CUT_CLR + run_in, join_style=2) for f in mparts]).envelope
+        # J1 sits off the column centre line (its right edge matches the studs'), so its own
+        # rectangle joins the column's: one stepped opening, curtained all round
+        jx, jy = J1_XY
+        j1box = box(jx - L.TM_D / 2 + 0.5, jy - L.TM_W / 2 + 0.5, jx + L.TM_D / 2 - 0.5, jy + L.TM_W / 2 - 0.5)
+        jparts = [f for f in FOOTPRINTS if f.intersects(j1box)]
+        jcut = unary_union([f.buffer(CUT_CLR + run_in, join_style=2) for f in jparts]).envelope
+        mcut = unary_union([mcut, jcut]).buffer(0.01, join_style=2)
         print(f"high-current output window {mcut.bounds[2] - mcut.bounds[0]:.1f} x {mcut.bounds[3] - mcut.bounds[1]:.1f} mm")
     others = unary_union([c for c in cuts if not is_input(c) and not (mcut and c.within(mcut))])
     import gen_plate
@@ -198,12 +258,18 @@ def main():
     global INPUT_WINS
     INPUT_WINS = []
     if SILK_WIN is not None:
-        # the window may join J1's opening (the silk runs up to it) but keeps a ribbed web to
-        # every other opening (the ATM rows above and below)
-        j1cut = unary_union([c.buffer(CUT_CLR + run_in, join_style=2) for c in cuts
-                             if is_input(c, J1_XY)])
-        # one clean rectangle over J1 and its silkscreen, both centred on J1's centre line
-        win = unary_union([SILK_WIN, j1cut]).envelope
+        # info-silk viewing window, curtained down to the board like the input openings so
+        # debris can't get under the deck through it. It may join J1's opening (the silk runs up
+        # to it) but keeps a ribbed web to every other opening (the ATM rows above and below)
+        if MIDI_XY is None:
+            j1cut = unary_union([c.buffer(CUT_CLR + run_in, join_style=2) for c in cuts
+                                 if is_input(c, J1_XY)])
+            # one clean rectangle over J1 and its silkscreen, both centred on J1's centre line
+            win = unary_union([SILK_WIN, j1cut]).envelope
+        else:
+            # J1 sits in the high-current column's opening: the silk gets a window of its own
+            print("silk block", [round(v, 1) for v in SILK_WIN.bounds], "column cut", [round(v, 1) for v in mcut.bounds])
+            win = SILK_WIN
         win = win.difference(others.buffer(CUT_CLR + MIN_WEB + RIB_W, join_style=2))
         # and stays clear of the clamp nuts (H5 sits just left of it): the cover is there to guard them
         win = win.difference(nuts)
@@ -216,21 +282,32 @@ def main():
     holes = unary_union([holes] + INPUT_WINS)
     holes = holes.buffer(0.6, join_style=2).buffer(-0.6, join_style=2)   # merge near-touching openings
     ext = unary_union(ext).buffer(MIN_WEB, join_style=2).buffer(-MIN_WEB, join_style=2)  # no thin posts between run-outs
-    deck = outline.difference(holes).difference(ext)
+    hc_run = unary_union(hc_runs) if hc_runs else Polygon()
+    # the output run-outs cut the thin skirt and deck strip right of the column loose from the cover:
+    # drop any piece that no longer joins the main body
+    # material in plan: the skirt ring plus the deck (an opening only goes through where the
+    # deck is open over the cavity)
+    pieces = sorted(polys(outline.difference(cavity.intersection(holes)).difference(ext)), key=lambda g: g.area)
+    if len(pieces) > 1:
+        print(f"dropped {len(pieces) - 1} loose cover piece(s): {[round(g.area) for g in pieces[:-1]]} mm2")
+        ext = unary_union([ext] + [g.buffer(0.05, join_style=2) for g in pieces[:-1]])
+    deck = outline.difference(holes).difference(ext).difference(hc_run)
     slivers = deck.difference(deck.buffer(-MIN_WEB / 2, join_style=2).buffer(MIN_WEB / 2, join_style=2))
     slivers = slivers.difference(unary_union(lobes))
     holes = unary_union([holes, slivers.intersection(cavity)])      # thin deck webs become openings
-    deck = outline.difference(holes).difference(ext)
+    deck = outline.difference(holes).difference(ext).difference(hc_run)
 
     # keep clear of the plate's M5 mounting screws: head plus a socket or hex-key all round
     import gen_plate
     _, _, loc, _, (sp, sq), clr = gen_plate.plate_geometry(w, h)
     m5s = [loc, sp, sq, *clr]
     keep_out = unary_union([Point(c).buffer(M5_TOOL_R, 32) for c in m5s])
+    raw_gap = min(outline.distance(Point(c)) for c in m5s)
+    assert raw_gap >= M5_TOOL_R - 0.01, f"M5 tool keep-out would notch the skirt ({raw_gap:.2f} mm)"
     outline = outline.difference(keep_out)
     deck = deck.difference(keep_out)
     m5_gap = min(outline.distance(Point(c)) for c in m5s)
-    assert m5_gap >= M5_TOOL_R, f"cover is {m5_gap:.1f} mm from an M5 hole centre (needs {M5_TOOL_R})"
+    assert m5_gap >= M5_TOOL_R - 0.01, f"cover is {m5_gap:.1f} mm from an M5 hole centre (needs {M5_TOOL_R})"
     print(f"cover to M5 hole centres: {m5_gap:.1f} mm (needs {M5_TOOL_R})")
 
     import cadquery as cq
@@ -280,14 +357,20 @@ def main():
         [p for p in polys(holes) if not any(p.intersects(w.representative_point()) for w in INPUT_WINS)])
     body = body.cut(fuse_all(tapered(deck_holes, DECK_Z - 0.01, DECK_T + 0.02, -DRAFT)))
     body = body.cut(fuse_all(tapered(ext, PLATE_TOP - 0.01, H + 0.02, -DRAFT)))
+    if not hc_run.is_empty:
+        body = body.cut(fuse_all(tapered(hc_run, HC_SILL_Z, DECK_Z + DECK_T - HC_SILL_Z + 0.02, -DRAFT)))
+        print(f"M5 output run-outs open above a {HC_SILL_Z:.1f} mm sill (stud top {_L.M5_H:.1f} mm)")
     # ribs on the deck top: a grid both ways, a rim round every opening and one round the deck
     # edge, all drafted 5 deg. They go on top because the underside sits 0.4 mm over the ATM
     # holders, with no room for ribs.
     from shapely.geometry import LineString
     inset = H * tan + 0.2                                    # the outer skin's draft run-in
     room = outline.buffer(-inset, join_style=2).difference(
-        unary_union([holes, ext]).buffer(DECK_T * tan + RIB_RIM, join_style=2))
+        unary_union([holes, ext, hc_run]).buffer(DECK_T * tan + RIB_RIM, join_style=2))
     room = room.difference(keep_out)
+    import gen_plate as _gp
+    stand = [(x, y) for _, x, y in _gp.board_data()[2]]
+    room = room.difference(unary_union([Point(c).buffer(SCREW_LAND_R, 32) for c in stand]))
     x0, y0, x1, y1 = outline.bounds
     lines = [LineString([(x, y0), (x, y1)]) for x in
              [w / 2 + k * RIB_PITCH for k in range(-int(w / RIB_PITCH) - 2, int(w / RIB_PITCH) + 3)]]
@@ -303,12 +386,44 @@ def main():
         for i in p.interiors:                 # pockets between ribs open up going up
             for t in arcfit.drafted(Polygon(i), DECK_Z + DECK_T - 0.01, RIB_H + 0.02, -DRAFT):
                 r = r.cut(t)
+        bb, ob = r.BoundingBox(), outline.bounds
+        if r.Volume() <= 0 or bb.xmin < ob[0] - 1 or bb.ymin < ob[1] - 1 or bb.xmax > ob[2] + 1 or bb.ymax > ob[3] + 1:
+            print(f"rib piece at {[round(v, 1) for v in p.bounds]} rebuilt as a plain prism (arc fit went wrong)")
+            q = p.simplify(0.01)
+            zr = DECK_Z + DECK_T
+            wire = lambda cs: cq.Wire.makePolygon([cq.Vector(a, b, zr) for a, b in list(cs)[:-1]], close=True)
+            face = cq.Face.makeFromWires(wire(q.exterior.coords), [wire(i.coords) for i in q.interiors])
+            r = cq.Solid.extrudeLinear(face, cq.Vector(0, 0, RIB_H))
+            print(f"   plain rib prism volume {r.Volume():.0f}")
         rib_solids.append(r)
-    body = body.fuse(fuse_all(rib_solids))
+    body = body.fuse(fuse_all(rib_solids)).clean()
     cover = cq.Workplane().add(body.clean())
     for _, x, y in bosses:      # thread-forming pilots stay straight (screw maker's spec)
         cover = cover.cut(cq.Workplane().workplane(offset=PLATE_TOP - 0.01).center(x, y)
                           .circle(PILOT_D / 2).extrude(PILOT_DEPTH))
+    # counterbored bosses at the studs: boss from the deck down to BOSS_FOOT off the board,
+    # pocket under the floor for the board's washer and nut, the floor, then the counterbore
+    # from the deck top down to the floor (cover washer and nut sit in it)
+    zt = DECK_Z + DECK_T
+    cb_floor = BOSS_FLOOR_Z + BOSS_FLOOR_T
+    nut_top = cb_floor + WASHER_T + NUT_T
+    assert STUD_TOP >= nut_top + 1.0, f"stud tip {STUD_TOP:.2f} only {STUD_TOP - nut_top:.2f} past the cover nut"
+    for x, y in stand:
+        bc = Point(x, y).buffer(BOSS_R, 64)
+        assert outline.buffer(0.01).contains(bc), f"boss at {x:.1f}, {y:.1f} pokes out of the cover"
+        gap = unary_union([holes, ext, hc_run]).distance(Point(x, y)) - BOSS_R
+        pb = min(f.distance(Point(x, y)) for f in FOOTPRINTS) - BOSS_R
+        bc_ = min(c.distance(Point(x, y)) for c in cuts) - BOSS_R
+        print(f"  boss {x:.1f}, {y:.1f}: {gap:.2f} mm to the nearest opening, {pb:.2f} to a part body, {bc_:.2f} to a body through the deck")
+        V = cq.Vector
+        cyl = lambda r, z0, z1: cq.Solid.makeCylinder(r, z1 - z0, V(x, y, z0))
+        cover = cq.Workplane().add(cover.val().fuse(cyl(BOSS_R, BOSS_FOOT, zt - 0.05), tol=1e-3).clean())
+        cut = cyl(BOSS_POCKET_D / 2, BOSS_FOOT - 0.1, BOSS_FLOOR_Z).fuse(
+            cyl(COVER_SCREW_CLR / 2, BOSS_FLOOR_Z - 0.1, cb_floor + 0.1)).fuse(
+            cyl(CB_D / 2, cb_floor, zt + RIB_H + 1))
+        cover = cq.Workplane().add(cover.val().cut(cut).clean())
+    print(f"counterbored bosses x{len(stand)}: OD {2 * BOSS_R:.1f}, counterbore {CB_D} down to {cb_floor:.2f} mm "
+          f"(deck top {zt:.1f}); cover nut top {nut_top:.2f}, stud tip {STUD_TOP:.2f} ({STUD_TOP - nut_top:.2f} past)")
     assert cover.val().isValid(), "cover solid is invalid"
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(DOCS, exist_ok=True)
@@ -340,7 +455,8 @@ def main():
     for c in m5s:
         ax.add_patch(plt.Circle(c, 2.55, fill=False, ec="#555", lw=0.8))
         ax.add_patch(plt.Circle(c, M5_TOOL_R, fill=False, ec="#999", lw=0.6, ls=":"))
-    ax.text(w / 2, -16, f"Top cover {w:.2f} x {h:.2f}, deck {DECK_T} mm at {DECK_Z} mm above the board, "
+    cx0, cy0, cx1, cy1 = outline.difference(ext).bounds
+    ax.text(w / 2, -16, f"Top cover {cx1 - cx0:.1f} x {cy1 - cy0:.1f} (M5 output run-outs over a sill), deck {DECK_T} mm at {DECK_Z} mm above the board, "
             f"{WALL_T} mm skirt, rounded rectangle (R{COVER_CORNER_R:.0f}) matching the plate's straight sides,\n"
             f"{RIB_W} x {RIB_H} mm ribs on top (darker), {DRAFT:.0f} deg draft on all walls. Shaded = plastic, white = open, grey = plate M5 holes and clearance.", ha="center", fontsize=7)
     ax.set_aspect("equal")

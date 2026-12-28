@@ -114,18 +114,25 @@ def add_hardware(a, screws, cover_screws, z_plate):
     steel, nylon, black = cq.Color(0.80, 0.80, 0.82), cq.Color(0.92, 0.90, 0.82), cq.Color(0.15, 0.15, 0.17)
     bt = C.BOARD_T
     for ref, x, y in screws:
-        # 93580A698 PEM FHS-M3-12: flush head pressed into the plate's heatsink face, 12 mm long
-        stud = (cq.Workplane().circle(2.1).extrude(0.9).faces(">Z").workplane().circle(1.5).extrude(12 - 0.9)
+        # PEM FHS-M3-16: flush head pressed into the plate's heatsink face, 16 mm long
+        stud = (cq.Workplane().circle(2.1).extrude(0.9).faces(">Z").workplane().circle(1.5).extrude(16 - 0.9)
                 .translate((x, y, z_plate)))
-        a.add(stud, name=f"pem_stud_FHS-M3-12_{ref}", color=steel)
+        a.add(stud, name=f"pem_stud_FHS-M3-16_{ref}", color=steel)
         # 95610A704 nylon washer 3.2 x 6.0 x 0.5: TIM compression stop and isolator
         shim = cq.Workplane().circle(G.SHIM_OD / 2).circle(1.6).extrude(SHIM_T).translate((x, y, -SHIM_T))
         a.add(shim, name=f"nylon_washer_M3_{ref}", color=nylon)
-        # 93033A107 M3 flange nut: 5.5 AF, 4.0 tall, flange 8.0 x 1.0, on the board top
-        nut = (cq.Workplane().circle(4.0).extrude(1.0).faces(">Z").workplane()
-               .polygon(6, 5.5 / math.cos(math.radians(30))).extrude(3.0)
-               .faces(">Z").workplane().hole(3.0).translate((x, y, bt)))
-        a.add(nut, name=f"flange_nut_M3_{ref}", color=steel)
+
+        def washer_nut(z, tag):
+            w_ = cq.Workplane().circle(3.5).circle(1.6).extrude(C.WASHER_T).translate((x, y, z))
+            a.add(w_, name=f"washer_DIN125_M3_{tag}_{ref}", color=steel)
+            n_ = (cq.Workplane().polygon(6, 5.5 / math.cos(math.radians(30))).extrude(C.NUT_T)
+                  .faces(">Z").workplane().hole(2.5).translate((x, y, z + C.WASHER_T)))
+            a.add(n_, name=f"nut_ISO4032_M3_{tag}_{ref}", color=steel)
+        # board clamp: DIN 125 washer on the GND pad and an M3 nut (metal to metal, keeps the
+        # H1-H4 ground path); the cover boss floor sits on that nut and the cover's own washer
+        # and nut go down its counterbore
+        washer_nut(bt, "board")
+        washer_nut(bt + C.BOSS_FLOOR_Z + C.BOSS_FLOOR_T, "cover")
     for ref, x, y in cover_screws:
         # 95893A192 M3 x 12 90 deg flat-head thread-forming screw, head in the plate countersink,
         # 0.4 below the heatsink face; length measured from the top of the head

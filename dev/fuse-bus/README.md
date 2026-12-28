@@ -7,13 +7,13 @@ connection, and a "fuse present" LED on every output.
 
 | | |
 |---|---|
-| Board | 152.0 × 152.9 mm, 4 layers, **2 oz (70 µm) copper on every layer**, 1.6 mm FR4, ENIG |
-| Input | J1, XFCN TM86260206-2000 M8 solder power terminal (LCSC C45384762). One M8 ring lug, right edge, centred between the two ATM rows |
-| High-current outputs | 2 channels (HC1 top, HC2 bottom) stacked on the left edge, outboard of the MAXI holders. Each: +12 V bus → SAMZO 91165401D5 M5 PCB terminal (J6 / J9, LCSC C54451086) → user-fitted Littelfuse MIDI (498) bolt-down fuse → M5 load terminal (J7 / J10) → isolated pour → XFCN TM86260206-2000 M8 cable terminal (J8 / J11). Cable loads go into the 300 A M8 strap, never into the M5 fuse studs |
+| Board | 138.98 × 168.6 mm, 4 layers, **2 oz (70 µm) copper on every layer**, 1.6 mm FR4, ENIG |
+| Input | J1, XFCN TM86260206-2000 M8 solder power terminal (LCSC C45384762). One M8 ring lug, in the right-hand high-current column, centred between the two ATM rows. Its right copper edge lines up with the M5 studs' right edge |
+| High-current outputs | 2 channels in one vertical column on the right: HC1 above J1, HC2 below. Each: +12 V bus → M5 bus stud (J6 / J9) beside J1 → user-fitted Littelfuse MIDI (498) bolt-down fuse (F29 / F30) → M5 load stud (J7 / J10) → isolated pour → M5 cable output stud (J8 / J11) at the column end. All six studs are SAMZO 14580400M5 (LCSC C32710809): 110 A, 14.5 × 14.5 mm, 8 mm tall, 6 legs. Cable lugs go on J8 / J11, never on the fuse studs |
 | MAXI outputs | 8 × XFCN XF-507P-A through-hole holders (LCSC C5249802) → J2 (top-left) and J3 (bottom-left), Kefa KF207RB-10.16-4P (LCSC C2975094), 4 poles each |
 | ATM outputs | 20 × XFCN XF-508PVS-B-B-R SMT holders (LCSC C42419935) → J4 (top-right) and J5 (bottom-right), Dorabo DB252-5.0-10P-BK (LCSC C5454557), 10 poles each |
-| Indicators | 28 × (15 kΩ 0603 + XINGLIGHT XL-1005UBC blue 0402 LED (LCSC C22355736)) from each output to GND |
-| Mounting | 4 × M3 plated corner holes (Ø3.2 mm) (GND), joined by a 1.0 mm GND ring around the perimeter, + 2 × M3 non-plated holes in the +12 V bus (Ø3.2 mm): H5 centre and H7 at mid-height on the right edge (no H6: the high-current column fills the left edge), to clamp the board flat onto the heatsink TIM pad. Each has a 12 mm copper-free ring on the outer layers; metal M3 OK with a washer ≤ 10 mm OD |
+| Indicators | 30 × (15 kΩ 0603 + XINGLIGHT XL-1005UBC blue 0402 LED (LCSC C22355736)) from each output to GND: 28 channel LEDs in the edge strip outboard of the terminal blocks, each just left of its wire entry, and D29 / D30 for HC1 / HC2 beside J8 / J11 |
+| Mounting | 4 × M3 plated corner holes (Ø3.2 mm, 7.0 mm GND pads) joined by a GND ring around the perimeter, + 3 × M3 non-plated clamp holes: H5 centre, H6 left edge mid-height, H7 right of the ATM holders, just left of J1's feed. H2 / H3 sit inboard of the high-current column. All seven take PEM studs from the heatsink plate (see `fab_mech/README.md`) |
 
 The bottom silkscreen carries the version mark "LVBussy v0.6" next to a sad-fumo
 logo traced from a photo (`tools/fumo_art.py`, vector copy in `docs/sad_fumo.svg`).
@@ -53,9 +53,9 @@ Change `VERSION` in `tools/gen_pcb.py` to bump it.
    through the gap between its terminal pole and the neighbouring one (between the
    pads, never across them) to that ring, so no GND track crosses an output pour, the
    +12 V bus or the input terminal.
-5. **Output numbers and LEDs also sit in a 3.4 mm band** just inside each terminal block:
-   a 1.2 mm M1…M8 / A1…A20 label directly under each terminal pole, then the LED
-   and its resistor. They stay visible when every fuse is fitted.
+5. **The channel LEDs sit in that outboard strip too**, each with its resistor just left
+   of its own wire entry, so neither the top cover nor the wires hide them. A 1.2 mm
+   M1…M8 / A1…A20 label still sits under each terminal pole inside the block.
 6. **The centre hole H5** sits in the gap between the MAXI and ATM groups,
    on the bus centre line. It is about 6 mm right of true centre because the
    MAXI fuse bodies occupy the true centre.
@@ -65,8 +65,8 @@ Change `VERSION` in `tools/gen_pcb.py` to bump it.
 | Path | Limit | Set by |
 |---|---|---|
 | Input (J1) | **100 A nominal; about 200 A heatsinked (calculated, not tested)** | Set by the board copper (2 oz on all 4 layers), not by J1. The 200 A figure is a hand calculation for a 30 °C heatsink on the back through a 1 mm, 2 W/m·K insulating pad, with the thermal vias counted as margin. Keep the upstream fuse at 100 A or less until a loaded board has been checked with a thermal camera. Order 2 oz inner layers as well (JLC's default inner copper is thinner). The XFCN terminal is rated 300 A. Use a ring lug and cable sized for the upstream fuse. XFCN specifies only **3.0 N·m** on the clinched M8 nut, well under a normal M8 torque, so use a spring washer and do not over-torque. |
-| High-current outputs HC1 / HC2 | **60 A MIDI fuse max each, about 50 A continuous** | The SAMZO M5 fuse terminals are rated 60 A and 2.5 N·m. Littelfuse specifies 4.5 ± 1 N·m for an M5 MIDI joint, so the fuse joint runs under-torqued at the terminal's limit: use a spring or Belleville washer and re-check it. Cables go on the M8s (3.0 N·m max). Both outputs draw through the same J1 input and the bus past H5, so the 100 A input limit covers MAXI + ATM + HC together. |
-| Bus at the MAXI/ATM seam (around H5) | ~100 A into the MAXI group | Narrowest bus cross-section (outer layers keep a 6.0 mm-radius screw/washer clearance) |
+| High-current outputs HC1 / HC2 | **100 A MIDI fuse max each; about 80 A continuous until thermally checked** | The SAMZO 14580400M5 studs are rated 110 A (maker gives no torque figure; Littelfuse asks 4.5 ± 1 N·m for an M5 MIDI joint). The copper is the limit: the narrowest section, across a stud's leg row, is about 3.0 mm² over the four layers, good for about 82 A at a 20 °C rise or 98 A at 30 °C on the IPC-2221 external curve, before any heatsink credit. Both outputs draw through the same J1 input, so the 100 A input limit covers MAXI + ATM + HC together. |
+| Bus at the MAXI/ATM seam (around H5) | ~100 A into the MAXI group | Narrowest bus cross-section (outer layers keep a 6.0 mm-radius screw/washer clearance). The MAXI pin-row throat is about 3.5 mm² over the four layers, about 91 A at a 20 °C rise: open item, see the PR notes |
 | MAXI channel | **40 A fuse max, 32 A continuous** | XFCN XF-507P-A holder is rated 50 A by the maker, with no UL listing, so it is held to 40 A. Its four Ø4.2 mm plated pins tie all four copper layers directly. |
 | ATM channel | **10 A fuse max, 8 A continuous** | Dorabo DB252 terminal is UL 10 A (IEC 17.5 A) and takes 1.5 mm² / AWG 16 wire at most. The XF-508PVS holder (30 A maker rating) and the copper would allow 20 A. |
 | ATM group total per side | Keep ≤ 100 A | Bus fingers and the ATM bus strip |
@@ -77,7 +77,7 @@ MEGA, ≤ 100 A) at the source, sized for the feed cable.
 
 ## Thermal via grid
 
-About 690 tented vias (0.3 mm drill, 0.6 mm pad, 2.5 mm grid; a second staggered grid doubles
+About 950 tented vias (the HC pours have them too) (0.3 mm drill, 0.6 mm pad, 2.5 mm grid; a second staggered grid doubles
 the density within 6 mm of J1 and the MAXI holders) fill the +12 V bus wherever
 the pour is solid on all four layers. They are kept 0.6 mm off every pad (no via-in-pad) and out
 of the H5 screw-head keep-out. They tie the four 2 oz layers together and carry heat to the
@@ -93,10 +93,10 @@ before but visible; the InGaN LED is rated 600 mcd at 20 mA) up to 1.7 mA and 45
 The LED is lit only when the fuse is present and intact. It stays dark for a
 missing fuse, a blown fuse, or a dead bus.
 
-* **The LEDs' GND comes only through plated corner holes H1–H4.** Bolt at least
-  one corner to chassis ground with metal hardware, or put a ring terminal from a
-  GND wire under a corner screw. On nylon standoffs the LEDs never light. All
-  four holes are tied together on the board.
+* **The LEDs' GND comes only through plated corner holes H1–H4.** The steel board
+  nut and washer on each corner PEM stud carry it to the heatsink plate, so ground
+  the plate (or put a ring terminal from a GND wire under a corner board nut). With
+  nylon hardware the LEDs never light. All four holes are tied together on the board.
 * **Reverse polarity:** with the input reversed, each LED sees about −12 V to −29 V,
   which is more than the usual 5 V reverse rating. The current is limited to
   microamps, so most LEDs survive, but it isn't guaranteed. If the upstream
@@ -107,10 +107,10 @@ missing fuse, a blown fuse, or a dead bus.
 ## Safety notes
 
 * This is an LV 12-24 V system, not HV, but a 12 V or 24 V battery can deliver kA into a
-  short. H5 sits in the +12 V bus pour with a 12 mm copper-free ring on both
-  outer layers (1.5 mm from the hole wall on the inner layers). A metal M3 is fine
-  with a standard washer (≤ 10 mm OD) or standoff (≤ 10 mm across); never a fender
-  washer, which would reach the live bus copper under the solder mask.
+  short. H5, H6 and H7 sit in the +12 V bus pour with a 12 mm copper-free ring on both
+  outer layers (1.5 mm from the hole wall on the inner layers). Use the DIN 125 M3
+  washer (7 mm OD) and M3 nut from the hardware list; never a fender washer, which
+  would reach the live bus copper under the solder mask.
 * If any output feeds safety loads (contactor coils, HVIL / watchdog relay, BMS,
   VCU), decide on purpose which fuse those share, and keep them on dedicated
   channels so a blown accessory fuse can't take them out. A fuse board fails
@@ -135,7 +135,7 @@ Regenerate everything after editing `tools/layout.py`:
 
 ```
 cd dev/fuse-bus/tools
-python3 gen_footprints.py && python3 gen_pcb.py && python3 gen_sch.py && python3 gen_outputs.py
+python3 gen_footprints.py && python3 gen_pcb.py && cd .. && python3 tools/gen_outputs.py
 ```
 (Needs KiCad's `pcbnew` Python module and `kicad-cli` on the path.)
 
