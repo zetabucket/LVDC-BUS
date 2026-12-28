@@ -23,9 +23,12 @@ from shapely.ops import unary_union
 import arcfit  # true lines and arcs for the STEP (same folder)
 
 SILK_WIN = None
-INPUT_WIN = None
+INPUT_WINS = []        # openings with a curtain wall: J1's (with the silkscreen) and the MIDI fuse's
 FOOTPRINTS = []
 J1_XY = None
+MIDI_XY = None
+HC_FUSES = []
+HC_M8S = []
 DEV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
 OUT = os.path.join(DEV, "fab_mech", "top_cover")
@@ -74,8 +77,15 @@ def board():
     bb = b.GetBoardEdgesBoundingBox()
     w, h = pcbnew.ToMM(bb.GetWidth()) - 0.1, pcbnew.ToMM(bb.GetHeight()) - 0.1
     # silkscreen block left of J1 (logo, version, ratings): a viewing window goes over it
-    global SILK_WIN, J1_XY
+    global SILK_WIN, J1_XY, MIDI_XY
     J1_XY = j1x, j1y = xy(b.FindFootprintByReference("J1").GetPosition())
+    # high-current outputs: the MIDI fuses on their M5 studs and the M8 cable terminals beside them
+    global HC_FUSES, HC_M8S, MIDI_XY
+    HC_FUSES = [xy(f.GetPosition()) for f in b.GetFootprints()
+                if "Littelfuse_MIDI" in str(f.GetFPID().GetLibItemName())]
+    HC_M8S = [xy(f.GetPosition()) for f in b.GetFootprints()
+              if "TM86260206" in str(f.GetFPID().GetLibItemName()) and f.GetReference() != "J1"]
+    MIDI_XY = HC_FUSES[0] if HC_FUSES else None
     items = list(b.GetDrawings())
     for fp in b.GetFootprints():
         items += list(fp.GraphicalItems())
@@ -160,27 +170,50 @@ def main():
         if y0 < EDGE_RUN:
             ext.append(box(x0, -big, x1, y1))
     holes = unary_union([c.buffer(CUT_CLR, join_style=2) for c in cuts])
+    inputs = [p for p in [J1_XY] + HC_FUSES if p is not None]
+
+    def is_input(c, p=None):
+        return any(c.buffer(CUT_CLR).contains(Point(q)) for q in ([p] if p else inputs))
+
+    # each input's opening grows by the curtain's draft run-in, so the wall foot keeps CUT_CLR
+    # off the part too
+    run_in = (DECK_Z - CURTAIN_GAP) * math.tan(math.radians(DRAFT))
+    mcut = None
+    if MIDI_XY is not None:
+        # high-current outputs: one plain rectangle over both MIDI fuses, their screws, the M5
+        # studs and the two M8 terminals, curtained like J1's so a dropped M5 nut or washer can't get under the deck
+        import layout as L
+        boxes = [box(mx - L.MIDI_W / 2 + 0.5, my - L.MIDI_L / 2 + 0.5,          # fuses run along y
+                     mx + L.MIDI_W / 2 - 0.5, my + L.MIDI_L / 2 - 0.5) for mx, my in HC_FUSES]
+        boxes += [box(jx - L.M8_HALF_X + 0.5, jy - L.M8_HALF_Y + 0.5,
+                      jx + L.M8_HALF_X - 0.5, jy + L.M8_HALF_Y - 0.5) for jx, jy in HC_M8S]
+        # fuses, screws, washers, M5 studs and M8 terminals
+        mparts = [f for f in FOOTPRINTS if any(f.intersects(g) for g in boxes)]
+        mcut = unary_union([f.buffer(CUT_CLR + run_in, join_style=2) for f in mparts]).envelope
+        print(f"high-current output window {mcut.bounds[2] - mcut.bounds[0]:.1f} x {mcut.bounds[3] - mcut.bounds[1]:.1f} mm")
+    others = unary_union([c for c in cuts if not is_input(c) and not (mcut and c.within(mcut))])
+    import gen_plate
+    nuts = unary_union([Point(x, y).buffer(NUT_FLANGE / 2 + NUT_GUARD, 32) for _, x, y in
+                        gen_plate.board_data()[2]])
+    global INPUT_WINS
+    INPUT_WINS = []
     if SILK_WIN is not None:
         # the window may join J1's opening (the silk runs up to it) but keeps a ribbed web to
         # every other opening (the ATM rows above and below)
-        others = unary_union([c for c in cuts if not c.buffer(CUT_CLR).contains(Point(J1_XY))])
-        # J1's part grows by the curtain's draft run-in, so the wall foot keeps CUT_CLR off J1 too
-        run_in = (DECK_Z - CURTAIN_GAP) * math.tan(math.radians(DRAFT))
         j1cut = unary_union([c.buffer(CUT_CLR + run_in, join_style=2) for c in cuts
-                             if c.buffer(CUT_CLR).contains(Point(J1_XY))])
+                             if is_input(c, J1_XY)])
         # one clean rectangle over J1 and its silkscreen, both centred on J1's centre line
         win = unary_union([SILK_WIN, j1cut]).envelope
         win = win.difference(others.buffer(CUT_CLR + MIN_WEB + RIB_W, join_style=2))
         # and stays clear of the clamp nuts (H5 sits just left of it): the cover is there to guard them
-        import gen_plate
-        nuts = unary_union([Point(x, y).buffer(NUT_FLANGE / 2 + NUT_GUARD, 32) for _, x, y, *_ in
-                            [(r, x, y) for r, x, y in gen_plate.board_data()[2]]])
         win = win.difference(nuts)
         win = max(polys(win), key=lambda g: g.area)
-        global INPUT_WIN
-        INPUT_WIN = win
-        holes = unary_union([holes, win])
+        INPUT_WINS.append(win)
         print(f"silkscreen window {win.bounds[2] - win.bounds[0]:.1f} x {win.bounds[3] - win.bounds[1]:.1f} mm")
+    if mcut is not None:
+        assert not mcut.intersects(nuts), "MIDI opening uncovers a clamp nut"
+        INPUT_WINS.append(mcut)
+    holes = unary_union([holes] + INPUT_WINS)
     holes = holes.buffer(0.6, join_style=2).buffer(-0.6, join_style=2)   # merge near-touching openings
     ext = unary_union(ext).buffer(MIN_WEB, join_style=2).buffer(-MIN_WEB, join_style=2)  # no thin posts between run-outs
     deck = outline.difference(holes).difference(ext)
@@ -223,11 +256,11 @@ def main():
     # cavity and bridge parts under the deck. Both faces draft with the opening (it grows going
     # up), so the wall meets the deck opening exactly and keeps CURTAIN_T all the way down.
     curtain = None
-    if INPUT_WIN is not None:
+    for win in INPUT_WINS:
         ch = DECK_Z - CURTAIN_GAP
-        inner = INPUT_WIN.buffer(-ch * tan, join_style=2)          # the opening at the wall foot
+        inner = win.buffer(-ch * tan, join_style=2)          # the opening at the wall foot
         ring = inner.buffer(CURTAIN_T, join_style=2).difference(inner)
-        top_ring = INPUT_WIN.buffer(CURTAIN_T, join_style=2).difference(INPUT_WIN)
+        top_ring = win.buffer(CURTAIN_T, join_style=2).difference(win)
         hits = [f for f in FOOTPRINTS if f.distance(unary_union([ring, top_ring])) < PART_CLR]
         assert not hits, f"input curtain is within {PART_CLR} mm of {len(hits)} part bodies"
         near = min(FOOTPRINTS, key=lambda f: f.distance(ring.union(top_ring)))
@@ -244,7 +277,7 @@ def main():
     # deck openings grow going up (5 deg); terminal run-outs cut through the skirt from the plate
     # (the input window's opening is already cut through the deck by its curtain's inner face)
     deck_holes = holes if curtain is None else unary_union(
-        [p for p in polys(holes) if not p.intersects(INPUT_WIN.representative_point())])
+        [p for p in polys(holes) if not any(p.intersects(w.representative_point()) for w in INPUT_WINS)])
     body = body.cut(fuse_all(tapered(deck_holes, DECK_Z - 0.01, DECK_T + 0.02, -DRAFT)))
     body = body.cut(fuse_all(tapered(ext, PLATE_TOP - 0.01, H + 0.02, -DRAFT)))
     # ribs on the deck top: a grid both ways, a rim round every opening and one round the deck

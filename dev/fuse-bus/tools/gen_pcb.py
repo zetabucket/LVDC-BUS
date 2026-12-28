@@ -35,6 +35,7 @@ SPOKE_W = {                     # thermal spoke width per footprint (mm)
     "XFCN_XF-507P-A_MAXI": 2.0,     # 40 A per clip, 2 pins
     "Kefa_KF207RB-10.16-4P": 1.5,   # 40 A per pole, 2 pins
     "Dorabo_DB252-5.0-10P": 1.0,    # 10 A per pole, 2 pins
+    "SAMZO_91165401D5_M5": 2.0,     # 60 A, 4 legs
 }
 VIA_D, VIA_DRILL = 0.65, 0.35     # stitching vias for the SMT fuse holder pads
 # Thermal via grid in the +12 V bus: ties all four 2 oz layers together and carries heat
@@ -221,7 +222,7 @@ class Builder:
 
     def edge(self):
         m = L.MARGIN
-        x0, y0, w, h = -m, -m, L.BOARD_W + m, L.BOARD_H + m
+        x0, y0, w, h = L.LEFT_X - m, -m, L.BOARD_W + m, L.BOARD_H + m
         for a, b in (((x0, y0), (w, y0)), ((w, y0), (w, h)), ((w, h), (x0, h)), ((x0, h), (x0, y0))):
             s = pcbnew.PCB_SHAPE(self.b, pcbnew.SHAPE_T_SEGMENT)
             s.SetStart(V(*a))
@@ -284,6 +285,13 @@ def build():
 
     # ---------------------------------------------------------- terminals
     B.place(comps["J1"], L.INPUT_X, L.Y_C, 90)
+    # high-current outputs on the left edge: M8 cable terminal / M5 load stud / MIDI fuse / M5
+    # bus stud, top channel then the bottom one mirrored
+    for k, (jb, jl, jm, f) in enumerate((("J6", "J7", "J8", "F29"), ("J9", "J10", "J11", "F30"))):
+        B.place(comps[jb], L.MIDI_X, L.HC_BUS_Y[k], 90)
+        B.place(comps[jl], L.MIDI_X, L.HC_LOAD_Y[k], 90)
+        B.place(comps[f], L.MIDI_X, L.HC_FUSE_Y[k], 90)
+        B.place(comps[jm], L.HC_M8_X, L.HC_M8_Y[k], 0)
     B.place(comps["J2"], L.MAXI_POLE_X[0] - L.KF_MID, L.MAXI_FRONT_Y, 0)
     B.place(comps["J3"], L.MAXI_POLE_X[3] + L.KF_MID, my(L.MAXI_FRONT_Y), 180)
     B.place(comps["J4"], L.ATM_COL_X[0], L.ATM_FRONT_Y, 0)
@@ -292,18 +300,18 @@ def build():
     # ------------------------------------------------------ mounting holes
     hi = L.HOLE_C
     for ref, (x, y) in zip(("H1", "H2", "H3", "H4"),
-                           ((hi, hi), (L.BOARD_W - hi, hi), (L.BOARD_W - hi, L.BOARD_H - hi), (hi, L.BOARD_H - hi))):
+                           ((L.LEFT_X + hi, hi), (L.BOARD_W - hi, hi), (L.BOARD_W - hi, L.BOARD_H - hi), (L.LEFT_X + hi, L.BOARD_H - hi))):
         B.place(comps[ref], x, y, 0)
         down = y < L.BOARD_H / 2                       # symbol on the board side of the hole
         B.gnd_symbol(x, y + (4.4 if down else -4.4), 1 if down else -1)
     # H1-H4 carry only the LED return current: say so next to H1, running down the left edge
-    B.silk(L.HOLE_C + 1.0, L.HOLE_C + 20.0, "GROUND FOR LED CIRCUIT ONLY", size=0.9, rot=90)
+    B.silk(L.LEFT_X + L.HOLE_C + 1.0, L.HOLE_C + 20.0, "GROUND FOR LED CIRCUIT ONLY", size=0.9, rot=90)
     B.place(comps["H5"], *L.CENTER_HOLE, 0)
     B.keepout_circle(*L.CENTER_HOLE, L.H5_KEEP_R, [pcbnew.F_Cu, pcbnew.B_Cu])
     B.keepout_circle(*L.CENTER_HOLE, L.H5_KEEP_IN, [pcbnew.In1_Cu, pcbnew.In2_Cu])
     # heatsink clamp screws on the left/right edges: +12 V pour pulled back like H5. The GND
     # ring may pass under the washer (screw and heatsink are chassis GND), so tracks are allowed.
-    for ref, pos in (("H6", L.EDGE_HOLE_L), ("H7", L.EDGE_HOLE_R)):
+    for ref, pos in (("H7", L.EDGE_HOLE_R),):
         B.place(comps[ref], *pos, 0)
         B.keepout_circle(*pos, L.H5_KEEP_R, [pcbnew.F_Cu, pcbnew.B_Cu], tracks=False)
         B.keepout_circle(*pos, L.H5_KEEP_IN, [pcbnew.In1_Cu, pcbnew.In2_Cu], tracks=False)
@@ -456,6 +464,22 @@ def build():
     xi = L.INPUT_X + L.INPUT_HALF_X + 1.0     # pour ends just past J1's outboard pads
     B.zone([(xr - 1.0, yi), (xi, yi), (xi, my(yi)), (xr - 1.0, my(yi))],
            N.BUS, priority=1, name="BUS_IN")
+    # J6 / J9 (the fuses' bus ends) hang off BUS_MAXI: one pour out left of the first MAXI
+    # column round both studs, overlapping the MAXI bus over its full height.
+    xo = L.MIDI_X - L.M5_HALF_X - 1.2
+    yt = L.HC_BUS_Y[0] - L.M5_HALF_Y - 1.0
+    B.zone([(xo, yt), (xm + 1.0, yt), (xm + 1.0, my(yt)), (xo, my(yt))],
+           N.BUS, priority=1, name="BUS_HC")
+    # each output (fuse load stud -> M8) is its own pour on all four layers, from the board edge
+    # to just short of the MAXI column, ending 2.0 mm short of the bus pour. 0.6 mm zone
+    # clearance is the minimum.
+    xd = xm - 1.5
+    x8 = L.LEFT_X + 0.5
+    yh = L.HC_LOAD_Y[0] + L.M5_HALF_Y + 1.0
+    y0 = L.HC_M8_Y[0] - L.M8_HALF_Y - 1.0
+    for k, name in enumerate(("HC1", "HC2")):
+        pts = [(x8, y0), (xd, y0), (xd, yh), (x8, yh)]
+        B.zone(pts if k == 0 else mirror_pts(pts), N.HC[k], priority=2, name=name)
     for idx in range(0, 10, 2):       # fingers to the outer ATM holders
         c = L.ATM_HOLD_X[idx]
         y = L.OUTER_BUS_Y
@@ -477,7 +501,14 @@ def build():
         x = L.MAXI_POLE_X[idx] if kind == "MAXI" else L.ATM_COL_X[idx]
         y = L.NUM_OUT if half == "top" else my(L.NUM_OUT)
         B.silk(x, y, ch, size=2.0 if kind == "MAXI" else 1.6)
-    B.silk(L.BOARD_W - L.NUM_OUT, L.Y_C + 14.0, "+12-24V", size=1.6, rot=90)   # clear of H7
+    # high-current outputs: fuse labels on the MAXI side of each fuse (inside the cover's
+    # opening, clear of the fuse body, seen with or without the fuse), and each M8's name and
+    # torque on the outboard side of the fuse
+    xl_ = L.MIDI_X + L.MIDI_W / 2 + 0.9
+    for k in range(2):
+        B.silk(xl_, L.HC_FUSE_Y[k], f"HC{k + 1} MIDI <=60A  M5 2.5Nm", size=1.0, rot=90)
+        B.silk(L.MIDI_X - L.MIDI_W / 2 - 1.5, L.HC_FUSE_Y[k], f"HC{k + 1} OUT M8  MAX 3.0Nm",
+               size=1.0, rot=90)
     # info block, version and logo on the TOP side, in the column between H5's screw-head
     # keep-out and J1 (the back stays plain for the heatsink pad)
     x0 = L.CENTER_HOLE[0] + L.H5_KEEP_R + 0.5
@@ -517,7 +548,7 @@ def main():
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
     # drill/place origin at the board's bottom-left corner: gerbers and the CPL then share
     # positive, board-relative coordinates (what JLCPCB's placement import expects)
-    b.GetDesignSettings().SetAuxOrigin(pcbnew.VECTOR2I(mm(OX - L.MARGIN), mm(OY + L.BOARD_H + L.MARGIN)))
+    b.GetDesignSettings().SetAuxOrigin(pcbnew.VECTOR2I(mm(OX + L.LEFT_X - L.MARGIN), mm(OY + L.BOARD_H + L.MARGIN)))
     pcbnew.SaveBoard(OUT, b)
     print("saved", OUT, "| thermal vias:", n)
     print("board", L.OUTER_W, "x", L.OUTER_H)
@@ -576,8 +607,8 @@ def thermal_vias(b):
         return any(bb.Contains(pt) for bb in boxes)
 
     n = 0
-    nx, ny = int(L.BOARD_W / TV_PITCH), int(L.BOARD_H / TV_PITCH)
-    x0 = (L.BOARD_W - (nx - 1) * TV_PITCH) / 2
+    nx, ny = int((L.BOARD_W - L.LEFT_X) / TV_PITCH), int(L.BOARD_H / TV_PITCH)
+    x0 = L.LEFT_X + (L.BOARD_W - L.LEFT_X - (nx - 1) * TV_PITCH) / 2
     y0 = (L.BOARD_H - (ny - 1) * TV_PITCH) / 2
     h = TV_PITCH / 2
     pts = [(x0 + i * TV_PITCH, y0 + j * TV_PITCH, False) for i in range(nx) for j in range(ny)]
