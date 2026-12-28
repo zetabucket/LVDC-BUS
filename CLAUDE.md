@@ -53,6 +53,8 @@ Keep DRC at 0 violations, 0 unconnected and 0 footprint errors after every chang
 - Check the LED and resistor orientation in JLC's placement preview.
 
 ## Conventions
+- Corner mounting holes on any part (Shawn's rule): one hole nominal + 0.2 mm as the 4-way locator; the hole diagonally opposite a 2-way slot, nominal + 0.2 mm wide with 2 mm centre to centre, aimed at the locator; the other two free clearance at nominal + 15 %.
+- Heatsink pin-clearance pockets are blind (finite depth), never through the plate.
 - Work on a feature branch and open a PR to `main`.
 - The repo was renamed from Fuse-Bus to 12V-Bussy and then to LVDC-BUS. Old names may still appear in tooling.
 - Shawn's local copy is `C:\dev\Fuse-Bus\dev\fuse-bus\`. He often has KiCad open, so tell him to close without saving and reopen after file updates.

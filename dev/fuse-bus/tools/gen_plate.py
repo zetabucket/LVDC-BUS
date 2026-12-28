@@ -43,9 +43,14 @@ EAR_R = 7.0                    # corner ear radius about the M5 hole (4 mm edge 
 EAR_ROOT = 22.0                # tab sides meet the PCB edges this far from the corner
 EAR_FILLET = 10.0              # heavy radius where tabs and screw lobes meet the body
 M5_INSET = 7.0                 # M5 hole centre from the plate corner (x and y)
-LOC_D = 5.1                    # 4-way locator (M5 shoulder / 5 mm dowel)
-LOC_SLOT_FLOAT = 1.0           # slot length = LOC_D + 2 x float, aimed at the round locator
-M5_CLR = 6.0                   # free M5 clearance holes
+# corner mounting rule (Shawn): one hole nominal + 0.2 as the 4-way locator, the hole diagonally
+# opposite a 2-way slot nominal + 0.2 wide with 2 mm centre to centre, aimed at the locator, and
+# the other two free clearance at nominal + 15 %
+M5_NOM = 5.0
+LOC_D = M5_NOM + 0.2           # 4-way locator: 5.2
+LOC_SLOT_CC = 2.0              # slot arc centres 2 mm apart: 5.2 x 7.2
+LOC_SLOT_FLOAT = LOC_SLOT_CC / 2
+M5_CLR = round(M5_NOM * 1.15, 2)   # free clearance: 5.75
 PEM_HOLE = 2.5                 # M3 x 0.5 tap drill, tapped through the plate (7x)
 PEM_PART = "M3 tapped"         # each board hole gets an M3 male-female hex standoff threaded into the plate:
                                # its 6 mm male end passes shim 0.5 + PCB 1.6 and takes 3.9 mm (~8 threads) of
@@ -197,7 +202,7 @@ def plate_geometry(w, h):
     outline = outline.buffer(-CORNER_R, 32).buffer(CORNER_R, 32)         # radius outside corners
     a = (x0 + M5_INSET, y0 + M5_INSET)               # bottom-left: 4-way round locator
     s = (x1 - M5_INSET, y1 - M5_INSET)               # top-right: 2-way slot aimed at it
-    c1 = (x0 + M5_INSET, y1 - M5_INSET)              # top-left / bottom-right: free 6 mm
+    c1 = (x0 + M5_INSET, y1 - M5_INSET)              # top-left / bottom-right: free clearance
     c2 = (x1 - M5_INSET, y0 + M5_INSET)
     ang = math.atan2(s[1] - a[1], s[0] - a[0])
     half = LOC_SLOT_FLOAT
@@ -298,14 +303,17 @@ def main():
             for i in p.interiors:
                 ax.fill(*i.xy, color="white")
     draw(outline, color="#b8c2cc", ec="k", lw=0.8)
-    draw(win, color="white", ec="k", lw=0.6)
+    draw(win, color="#8c97a3", ec="k", lw=0.6)          # blind pockets: darker, not through
+    for g in pk:
+        c = g.centroid
+        ax.text(c.x, c.y, f"{POCKET_DEPTH:g} deep", fontsize=5, ha="center", va="center", color="#223")
     draw(slot, color="white", ec="k", lw=0.6)
     for c, d, lab in [(loc, LOC_D, f"Ø{LOC_D} 4-way locator")] + [(c, M5_CLR, f"Ø{M5_CLR} M5 clearance") for c in clr]:
         ax.add_patch(plt.Circle(c, d / 2, color="white", ec="k", lw=0.6))
         ax.annotate(lab, c, xytext=(c[0] + (6 if c[0] < w / 2 else -6), c[1] + (6 if c[1] < h / 2 else -6)),
                     fontsize=7, ha="left" if c[0] < w / 2 else "right")
     sc = ((sp[0] + sq[0]) / 2, (sp[1] + sq[1]) / 2)
-    ax.annotate(f"{LOC_D} x {LOC_D + 2 * LOC_SLOT_FLOAT} slot, 2-way", sc, xytext=(sc[0] - 6, sc[1] - 6),
+    ax.annotate(f"{LOC_D} x {LOC_D + 2 * LOC_SLOT_FLOAT:.1f} slot, 2-way", sc, xytext=(sc[0] - 6, sc[1] - 6),
                 fontsize=7, ha="right")
     for ref, x, y in screws:
         ax.add_patch(plt.Circle((x, y), PEM_HOLE / 2, color="#c00"))

@@ -36,9 +36,9 @@ The washer's thickness band (0.5-0.7) sets the TIM gap: 34-8 % compression of a 
 ## Heatsink plate
 - 6061-T6, 1/4" (6.35 mm), milled, 164.98 x 194.60 mm overall. The body is about 145.6 x 174.2 mm (the PCB plus the cover's skirt plus a small lip), with straight tapered corner ears out to the M5 holes. The ears are as short as the 6 mm tool keep-out round each M5 hole allows: the cover stays clear of an M5 socket-head (8.5 head) or a 10 mm washer, and a hex key reaches it from above.
 - M5 mounting, holes 7 mm in from each plate corner:
-  - bottom-left: 5.1 mm round, 4-way locator
-  - top-right: 5.1 x 7.1 mm slot aimed at the round hole, 2-way locator
-  - top-left, bottom-right: 6.0 mm clearance
+  - bottom-left: 5.2 mm round (nominal + 0.2), 4-way locator
+  - top-right (diagonally opposite): 5.2 x 7.2 mm slot, arc centres 2 mm apart, aimed at the round hole, 2-way locator
+  - top-left, bottom-right: 5.75 mm clearance (nominal + 15 %)
 - Board fixing: 7x M3 x 0.5 tapped through holes at H1-H7 (2.5 mm drill). An M3 male-female hex standoff screws through each board hole into the plate and clamps the board with its hex face (steel or brass on the H1-H4 ground pads, which carries the LED ground to the plate). Its 6 mm male end takes 3.9 mm (about 8 threads) of the plate and stops 2.45 mm short of the heatsink face, so that face stays flat. Torque about 0.5 N·m: 6061-T6 threads take well over twice the preload that gives.
 - DXF layers: CUT = cut through; PEM_M3 = 2.5 mm tap-drill holes, tap M3 x 0.5 through (7x); POCKET = blind pockets 4.0 mm deep from the board (top) face; BOARD_REF = PCB outline, do not cut. No countersinks: nothing screws through the plate from below.
 - Pin-clearance pockets (debosses) under every through-hole pin (F1-F8, J1-J11): rectangles covering pad edge + 1.5 mm, at least 6.5 mm a side, merged where the web between them would be under 2 mm, with R3 inside corners (6 mm end mill) and a flat floor. 4.0 mm deep: the longest pin tail reaches 1.87 mm into the plate past the 0.5 mm TIM gap, leaving about 2.1 mm air to the floor and 1.9 mm to the walls, with 2.35 mm of floor under it. The heatsink face is unbroken. The pockets stay 0.5 mm off every nylon shim.
