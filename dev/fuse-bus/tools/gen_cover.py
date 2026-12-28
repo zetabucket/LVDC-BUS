@@ -27,6 +27,7 @@ INPUT_WINS = []        # openings with a curtain wall: J1's (with the silkscreen
 FOOTPRINTS = []
 J1_XY = None
 MIDI_XY = None
+DCDC_M8_XY = None
 DEV = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
 OUT = os.path.join(DEV, "fab_mech", "top_cover")
@@ -79,6 +80,9 @@ def board():
     J1_XY = j1x, j1y = xy(b.FindFootprintByReference("J1").GetPosition())
     f = b.FindFootprintByReference("F29")          # the MIDI fuse on its two M5 studs
     MIDI_XY = xy(f.GetPosition()) if f else None
+    global DCDC_M8_XY
+    j8 = b.FindFootprintByReference("J8")          # the DC-DC / charger M8 terminal beside it
+    DCDC_M8_XY = xy(j8.GetPosition()) if j8 else None
     items = list(b.GetDrawings())
     for fp in b.GetFootprints():
         items += list(fp.GraphicalItems())
@@ -173,13 +177,19 @@ def main():
     run_in = (DECK_Z - CURTAIN_GAP) * math.tan(math.radians(DRAFT))
     mcut = None
     if MIDI_XY is not None:
-        # MIDI fuse (DC-DC / charger input): a plain rectangle over the fuse, its screws and
-        # both M5 studs, curtained like J1's so a dropped M5 nut or washer can't get under the deck
+        # DC-DC / charger input: one plain rectangle over the MIDI fuse, its screws, both M5
+        # studs and the J8 M8 terminal, curtained like J1's so a dropped M5 nut or washer can't get under the deck
         import layout as L
         mx, my = MIDI_XY                                     # fuse runs along y on the board
         fbox = box(mx - L.MIDI_W / 2 + 0.5, my - L.MIDI_L / 2 + 0.5,
                    mx + L.MIDI_W / 2 - 0.5, my + L.MIDI_L / 2 - 0.5)
-        mparts = [f for f in FOOTPRINTS if f.intersects(fbox)]   # fuse, screws, washers, studs
+        boxes = [fbox]
+        if DCDC_M8_XY is not None:                          # J8 shares the opening
+            jx, jy = DCDC_M8_XY
+            boxes.append(box(jx - L.INPUT_HALF_X + 0.5, jy - L.INPUT_HALF_Y + 0.5,
+                             jx + L.INPUT_HALF_X - 0.5, jy + L.INPUT_HALF_Y - 0.5))
+        # fuse, screws, washers, studs and J8
+        mparts = [f for f in FOOTPRINTS if any(f.intersects(g) for g in boxes)]
         mcut = unary_union([f.buffer(CUT_CLR + run_in, join_style=2) for f in mparts]).envelope
         print(f"MIDI fuse window {mcut.bounds[2] - mcut.bounds[0]:.1f} x {mcut.bounds[3] - mcut.bounds[1]:.1f} mm")
     others = unary_union([c for c in cuts if not is_input(c) and not (mcut and c.within(mcut))])

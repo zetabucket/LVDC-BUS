@@ -45,14 +45,18 @@ def components():
                       footprint="FuseBus:XFCN_TM86260206-2000_M8",
                       symbol="Connector_Generic:Conn_01x02",
                       pins={"1": BUS, "2": BUS}, mpn="XFCN TM86260206-2000"))
-    # DC-DC / charger input through a MIDI fuse: J6 on the bus (fuse output end), J7 isolated
-    # (fuse input end + the DC-DC / charger ring lug). F29 is the user-fitted fuse: outline and
+    # DC-DC / charger input through a MIDI fuse: the cable lands on J8 (M8), the /DCDC_IN pour
+    # carries it to J7 (fuse input end), and J6 (fuse output end) is on the bus. F29 is the user-fitted fuse: outline and
     # 3D body only, no pads, not in the BOM or CPL.
     comps.append(dict(ref="J6", value="91165401D5 M5 (MIDI OUT, +12V)",
                       footprint="FuseBus:SAMZO_91165401D5_M5",
                       symbol="Connector_Generic:Conn_01x01",
                       pins={"1": BUS}, mpn="SAMZO 91165401D5"))
-    comps.append(dict(ref="J7", value="91165401D5 M5 (DCDC/CHG IN)",
+    comps.append(dict(ref="J8", value="TM86260206-2000 M8 (DCDC/CHG IN)",
+                      footprint="FuseBus:XFCN_TM86260206-2000_M8",
+                      symbol="Connector_Generic:Conn_01x02",
+                      pins={"1": DCDC, "2": DCDC}, mpn="XFCN TM86260206-2000"))
+    comps.append(dict(ref="J7", value="91165401D5 M5 (MIDI IN)",
                       footprint="FuseBus:SAMZO_91165401D5_M5",
                       symbol="Connector_Generic:Conn_01x01",
                       pins={"1": DCDC}, mpn="SAMZO 91165401D5"))
@@ -91,7 +95,7 @@ def components():
     for k in range(1, 5):
         comps.append(dict(ref=f"H{k}", value="M3 GND", footprint="FuseBus:MountingHole_3.2mm_M3_Pad7.6",
                           symbol="Mechanical:MountingHole_Pad", pins={"1": GND}, mpn="-"))
-    for ref in ("H5", "H6", "H7", "H8"):   # H5 centre; H6 left edge, H7/H8 right edge either side of the MIDI fuse
+    for ref in ("H5", "H6", "H7", "H8"):   # H5 centre; H6/H8 left edge either side of the MIDI fuse, H7 right edge
         comps.append(dict(ref=ref, value="M3", footprint="FuseBus:MountingHole_3.2mm_M3",
                           symbol="Mechanical:MountingHole", pins={}, mpn="-"))
     for c in comps:

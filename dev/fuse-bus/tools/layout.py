@@ -201,35 +201,41 @@ INPUT_HALF_X = TM_PITCH + TM_PAD[1] / 2              # pad extent from the stud,
 INPUT_HALF_Y = TM_ROW / 2 + TM_PAD[0] / 2            # pad extent from the stud, y
 # Heatsink clamp screws in the +12 V bus at mid-height on the left and right edges (in line
 # with the corner holes), same copper-free ring as H5. J1 sits inboard of the right one.
-EDGE_HOLE_L = (HOLE_C, None)
-INPUT_X = CORE_W - HOLE_C - H5_KEEP_R - 0.6 - INPUT_HALF_X  # terminal centre (where the old mid-height H7 sat)
+INPUT_X = CORE_W - HOLE_C - H5_KEEP_R - 0.6 - INPUT_HALF_X  # terminal centre
 INPUT_BODY_X = INPUT_X - max(TM_D / 2, INPUT_HALF_X)  # inboard face
 # ATM holder columns: the first stays where the MAXI holders allow, the rest spread to the
 # right so the strips and bus fingers that pass between staggered holders get wider. The
 # last holder's bus pads stay >= 2 mm inside the GND ring (pitch 5.6 vs the 5.0 terminal).
 ATM_HOLD_PITCH = 5.6
 ATM_HOLD_X = [ATM_COL0 + i * ATM_HOLD_PITCH for i in range(10)]
-# MIDI strip right of J1: J6 (bus end) above the bus line, J7 (isolated input end) below,
-# MIDI_PITCH apart, terminals turned 90 deg (legs 5.0 across x, 10.1 along y). The 41 mm fuse
-# is a hair longer than the 40.8 mm gap between the inner ATM holders, so it sits outboard of
-# the last holder column. The top cover opens over it with a curtain wall all round (like
-# J1), so between the last holder's pads and the fuse body there is room for: 0.3 part
-# clearance + 1.2 curtain + 0.65 draft run-in + 1.0 opening clearance (+0.25 margin).
-MIDI_X = ATM_HOLD_X[-1] + K3588_PAD_Y + K3588_PAD[1] / 2 + 3.4 + MIDI_W / 2
-BOARD_W = MIDI_X + MIDI_W / 2 + 0.8   # fuse body 0.8 inside the inner frame line
-GND_X_LEFT = RING_OUT
+# DC-DC / charger input strip on the left edge, outboard of the MAXI holders. The DC-DC or
+# charger cable lands on J8, an M8 terminal like J1 (so cable loads go into a 300 A strap,
+# not the small M5 terminals), on the isolated /DCDC_IN pour. That pour carries it to J7 (M5,
+# the MIDI fuse's input end); the fuse's output end sits on J6 (M5, +12 V bus). J6 above the
+# bus line, J7 below, MIDI_PITCH apart, terminals turned 90 deg (legs 5.0 across x, 10.1 along
+# y). J8 sits outboard of the fuse, centred on the bus line. The board grows to the left
+# (negative x in the inner frame), so everything else keeps its coordinates.
+# The top cover opens over the fuse and J8 together, with a curtain wall all round (like J1).
+# Between the first MAXI column's fuse body and the MIDI fuse: 1.0 MAXI opening clearance +
+# 2.5 deck web + 1.2 curtain + 0.65 draft run-in + 1.0 opening clearance, so the MAXI
+# openings and the curtained one stay apart.
+MIDI_X = MAXI_X[0] - K3555_FUSE_W / 2 - (1.0 + 2.5 + 1.2 + 0.65 + 1.0) - MIDI_W / 2
+DCDC_M8_X = MIDI_X - MIDI_W / 2 - 2.0 - INPUT_HALF_X   # J8 pads 2.0 mm off the fuse body
+LEFT_X = DCDC_M8_X - INPUT_HALF_X - 0.8   # inner frame's left line: J8 pads 0.8 inside it
+BOARD_W = CORE_W
+GND_X_LEFT = LEFT_X + RING_OUT
 GND_X_RIGHT = BOARD_W - RING_OUT
-OUTER_W = BOARD_W + 2 * MARGIN
+OUTER_W = BOARD_W - LEFT_X + 2 * MARGIN
 OUTER_H = BOARD_H + 2 * MARGIN
 GND_X_MID = MAXI_TERM_R_BOT + 0.3                       # jog between the two terminals
 
-EDGE_HOLE_L = (EDGE_HOLE_L[0], Y_C)
-# Right-edge clamp screws H7 / H8 flank the MIDI fuse (a single mid-height one would sit
+# Left-edge clamp screws H6 / H8 flank the MIDI fuse (a single mid-height one would sit
 # under it): each flange nut stays 6.5 mm (nut 4.0 + cover guard 2.5) outside the cover's
 # opening round the fuse (fuse end + 1.0 clearance + 0.65 curtain draft run-in), so the
-# chassis-GND nuts stay covered.
-RIGHT_HOLE_DY = MIDI_L / 2 + 1.0 + 0.65 + 4.0 + 2.5 + 0.5
-EDGE_HOLES_R = [(BOARD_W - HOLE_C, Y_C - RIGHT_HOLE_DY), (BOARD_W - HOLE_C, Y_C + RIGHT_HOLE_DY)]
+# chassis-GND nuts stay covered. H7 stays at mid-height on the right edge.
+LEFT_HOLE_DY = MIDI_L / 2 + 1.0 + 0.65 + 4.0 + 2.5 + 0.5
+EDGE_HOLES_L = [(LEFT_X + HOLE_C, Y_C - LEFT_HOLE_DY), (LEFT_X + HOLE_C, Y_C + LEFT_HOLE_DY)]
+EDGE_HOLE_R = (BOARD_W - HOLE_C, Y_C)
 MIDI_Y = (Y_C - MIDI_PITCH / 2, Y_C + MIDI_PITCH / 2)   # J6 (bus), J7 (isolated)
 CENTER_HOLE = (MAXI_X[3] + K3555_FUSE_W / 2 + H5_KEEP_R + 0.4, Y_C)
 
