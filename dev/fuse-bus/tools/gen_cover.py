@@ -14,6 +14,7 @@ PCB and six bosses outboard of the left and right edges take M3 x 12 flat-head t
 screws (McMaster 95893A192) driven up through countersinks in the plate. The board has no
 extra holes.
 """
+import math
 import os
 
 import pcbnew
@@ -47,10 +48,10 @@ SCREW_L = 6.0          # M3 x 6 socket-head cap screw
 BOARD_NUT_TOP = STANDOFF_L             # board clamp (standoff) top above the board
 BOSS_FLOOR_T = 2.0     # floor between the standoff top and the screw head
 BOSS_FLOOR_Z = BOARD_NUT_TOP + 0.05    # floor underside rests on the standoff (no skirt below it)
-CB_D = 7.6             # counterbore at the floor: DIN 125 washer (7.0) and the 5.5 mm screw head
+CB_D = 7.4             # counterbore at the floor: DIN 125 washer (7.0) and the 5.5 mm screw head
 BOSS_R = 4.8           # boss radius where it meets the deck: fits the edge strips beside the MAXI terminals
 BOSS_DRAFT = 3.0       # boss outside narrows going down (pull +Z); 3 deg keeps >= 0.8 mm wall at the floor
-BORE_DRAFT = 1.0       # counterbore and stud hole open going up
+BORE_DRAFT = 3.0       # counterbore and screw hole open going up (3 deg minimum on plastic)
 COVER_SCREW_CLR = 3.4  # screw clearance through the floor
 SCREW_LAND_R = CB_D / 2 + 0.6          # ribs stay off the counterbore
 DECK_Z = 8.5           # deck underside above the board top: 1.1 mm
@@ -178,6 +179,68 @@ def cover_outline(w, h, bosses):
     x1 = max([w + m] + [x + BOSS_OD / 2 + LOBE_WALL for x in xs])
     r = COVER_CORNER_R
     return box(x0, -m, x1, h + m).buffer(-r, join_style=2).buffer(r, 32)
+
+
+R_IN = 1.0     # plastic rule: vertical inside corners (80-100 deg to the parting line) R1
+R_OUT = 2.0    # ... and outside corners R2 (held to what a thin wall or rib can take)
+RIB_WEBS = False
+RIB_POCKETS = True
+POCKET_MIN_W = 2.0     # narrowest pocket between ribs (die blade 2 mm, 2 mm tall)
+
+
+def fillet(g, r_convex, r_concave, min_turn=12.0):
+    """Round every corner of g that turns more than min_turn deg: r_convex where the boundary
+    turns toward the inside (a corner of the region itself), r_concave where it turns away.
+    The radius shrinks only where an edge is too short to take it. Shapely's own buffers would
+    also eat thin walls and webs; this touches the corners alone."""
+    from shapely.geometry.polygon import orient
+    out = []
+    for P in polys(g):
+        if P.geom_type != "Polygon" or P.is_empty:
+            continue
+        P = orient(P, 1.0)
+        rings = [_fillet_ring(list(P.exterior.coords)[:-1], r_convex, r_concave, min_turn)]
+        rings += [_fillet_ring(list(i.coords)[:-1], r_convex, r_concave, min_turn) for i in P.interiors]
+        q = Polygon(rings[0], rings[1:]).buffer(0)
+        out.append(q)
+    return unary_union(out) if out else Polygon()
+
+
+def _fillet_ring(pts, rcv, rcc, min_turn):
+    n = len(pts)
+    if n < 3:
+        return pts
+    res = []
+    for i in range(n):
+        ax, ay = pts[i - 1]
+        bx, by = pts[i]
+        cx, cy = pts[(i + 1) % n]
+        e1, e2 = (bx - ax, by - ay), (cx - bx, cy - by)
+        l1, l2 = math.hypot(*e1), math.hypot(*e2)
+        if l1 < 1e-9 or l2 < 1e-9:
+            continue
+        u1, u2 = (e1[0] / l1, e1[1] / l1), (e2[0] / l2, e2[1] / l2)
+        turn = math.atan2(u1[0] * u2[1] - u1[1] * u2[0], u1[0] * u2[0] + u1[1] * u2[1])
+        th = abs(turn)
+        if math.degrees(th) < min_turn or math.degrees(th) > 179:
+            res.append((bx, by))
+            continue
+        r = rcv if turn > 0 else rcc
+        t = r * math.tan(th / 2)
+        t = min(t, 0.5 * l1 - 1e-4, 0.5 * l2 - 1e-4)
+        if t <= 1e-3:
+            res.append((bx, by))
+            continue
+        r = t / math.tan(th / 2)
+        p1 = (bx - u1[0] * t, by - u1[1] * t)
+        s = 1 if turn > 0 else -1
+        cx_, cy_ = p1[0] - s * u1[1] * r, p1[1] + s * u1[0] * r
+        a0 = math.atan2(p1[1] - cy_, p1[0] - cx_)
+        k = max(2, int(math.degrees(th) / 6) + 1)
+        for j in range(k + 1):
+            a = a0 + s * th * j / k
+            res.append((cx_ + r * math.cos(a), cy_ + r * math.sin(a)))
+    return res
 
 
 def polys(g):
@@ -310,6 +373,14 @@ def main():
     m5_gap = min(outline.distance(Point(c)) for c in m5s)
     assert m5_gap >= M5_TOOL_R - 0.01, f"cover is {m5_gap:.1f} mm from an M5 hole centre (needs {M5_TOOL_R})"
     print(f"cover to M5 hole centres: {m5_gap:.1f} mm (needs {M5_TOOL_R})")
+    # plastic corner rule: R2 on every outside and R1 on every inside vertical edge. Voids (cavity,
+    # openings, run-outs) have the sense reversed: their convex corners are the part's inside ones
+    outline = fillet(outline, R_OUT, R_IN)
+    cavity = fillet(cavity, R_IN, R_OUT)
+    holes = fillet(holes, R_IN, R_OUT)
+    ext = fillet(ext, R_IN, R_OUT)
+    hc_run = fillet(hc_run, R_IN, R_OUT) if not hc_run.is_empty else hc_run
+    INPUT_WINS[:] = [fillet(wn, R_IN, R_OUT) for wn in INPUT_WINS]
 
     import cadquery as cq
     tan = math.tan(math.radians(DRAFT))
@@ -446,7 +517,71 @@ def main():
     from shapely.geometry.polygon import orient
     pieces = [orient(g, 1.0) for g in pieces if g.geom_type == "Polygon" and g.area > 0.5]
     ribs = unary_union(pieces)
+    # R1 where ribs meet: the fillet webs go onto the grid bar (or piece) they touch first
+    fill = fillet(ribs, 0.0, R_IN).difference(ribs)
+    webs = [f for f in polys(fill) if f.geom_type == "Polygon" and f.area > 0.005] if RIB_WEBS else []
+    for f in webs:              # each web its own small piece, lapping 0.5 mm into both ribs
+        q = unary_union([f, f.buffer(0.5, join_style=2).intersection(ribs)])
+        q = max(polys(q), key=lambda t: t.area)
+        if q.geom_type == "Polygon":
+            pieces.append(orient(Polygon(q.exterior), 1.0))
+    print(f"ribs: {len(webs)} R{R_IN:g} junction fillets")
+    ribs = unary_union(pieces)
     rib_solids = []
+    if RIB_POCKETS:
+        # ribs as one drafted slab over the whole room, with every cell between ribs cut out of
+        # it as a pocket: the pocket walls open up going up (the ribs' draft) and each pocket's
+        # corners take R1, which is the R1 where ribs meet
+        cells = room.buffer(-RIB_W, join_style=2).difference(grid)
+        slab = []
+
+        def slab_add(P, depth=0):
+            for mk in (drafted_piece, plain_piece):
+                try:
+                    slab.append(mk(P))
+                    return
+                except Exception:
+                    pass
+            if depth >= 5 or P.area < 0.3:
+                print(f"slab bit at {[round(v, 1) for v in P.bounds]} ({P.area:.2f} mm2) left out")
+                return
+            gx0, gy0, gx1, gy1 = P.bounds
+            if gx1 - gx0 > gy1 - gy0:
+                xm = (gx0 + gx1) / 2
+                hs = [box(gx0 - 1, gy0 - 1, xm + 0.4, gy1 + 1), box(xm - 0.4, gy0 - 1, gx1 + 1, gy1 + 1)]
+            else:
+                ym = (gy0 + gy1) / 2
+                hs = [box(gx0 - 1, gy0 - 1, gx1 + 1, ym + 0.4), box(gx0 - 1, ym - 0.4, gx1 + 1, gy1 + 1)]
+            for hb in hs:
+                for q in polys(P.intersection(hb)):
+                    if q.geom_type == "Polygon" and q.area > 0.05:
+                        slab_add(orient(q, 1.0), depth + 1)
+        rx0, ry0, rx1, ry1 = room.bounds
+        nx, ny = int((rx1 - rx0) / RIB_PITCH) + 1, int((ry1 - ry0) / RIB_PITCH) + 1
+        for i in range(nx):
+            for j in range(ny):
+                bx = box(rx0 + i * RIB_PITCH - 0.4, ry0 + j * RIB_PITCH - 0.4,
+                         rx0 + (i + 1) * RIB_PITCH + 0.4, ry0 + (j + 1) * RIB_PITCH + 0.4)
+                for P in polys(room.intersection(bx)):
+                    if P.geom_type != "Polygon" or P.area < 0.3:
+                        continue
+                    slab_add(orient(P, 1.0))
+        body = body.fuse(*slab).clean()
+        n_cut = 0
+        for c in polys(cells):
+            if c.geom_type != "Polygon" or c.area < 1.0 or c.buffer(-POCKET_MIN_W / 2).is_empty:
+                continue      # a slit narrower than POCKET_MIN_W stays solid: no thin blade in the die
+            pk = fillet(c, R_IN, R_OUT)
+            try:
+                cut = arcfit.drafted(pk, zr, RIB_H + 0.05, -DRAFT)[0]
+                assert cut.isValid() and cut.Volume() > 0
+            except Exception:
+                q = orient(pk.simplify(0.01), 1.0)
+                cut = arcfit.drafted_prism(sq(q.exterior.coords, zr), zr, RIB_H + 0.05, -DRAFT)
+            body = body.cut(cut)
+            n_cut += 1
+        pieces = []
+        print(f"ribs: one drafted slab, {n_cut} R{R_IN:g}-cornered pockets")
 
     def add_piece(g, depth=0):
         """Draft g; if the draft won't take, halve it (overlapping 0.8 mm) and try again."""

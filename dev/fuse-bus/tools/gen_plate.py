@@ -42,7 +42,8 @@ COVER_SCREW_Y = (14.0, None, -14.0)  # from the bottom edge, mid-height, from th
 EAR_R = 7.0                    # corner ear radius about the M5 hole (4 mm edge web at 6.0 hole)
 EAR_ROOT = 22.0                # tab sides meet the PCB edges this far from the corner
 EAR_FILLET = 10.0              # heavy radius where tabs and screw lobes meet the body
-M5_INSET = 7.0                 # M5 hole centre from the plate corner (x and y)
+M5_INSET = 7.0                 # M5 hole centre from the plate corner (x and y), nominal
+HOLE_PITCH = (151.0, 181.0)    # corner M5 pattern, centre to centre, whole mm, centred on the board
 # corner mounting rule (Shawn): one hole nominal + 0.2 as the 4-way locator, the hole diagonally
 # opposite a 2-way slot nominal + 0.2 wide with 2 mm centre to centre, aimed at the locator, and
 # the other two free clearance at nominal + 15 %
@@ -177,6 +178,8 @@ def cover_screws(w, h):
 
 def plate_geometry(w, h):
     x0, y0, x1, y1 = -FLANGE, -FLANGE, w + FLANGE, h + FLANGE
+    hx0, hx1 = w / 2 - HOLE_PITCH[0] / 2, w / 2 + HOLE_PITCH[0] / 2
+    hy0, hy1 = h / 2 - HOLE_PITCH[1] / 2, h / 2 + HOLE_PITCH[1] / 2
     # The body is shrink-wrapped to the top cover's footprint (a rounded rectangle round the PCB and the cover
     # screws) plus PLATE_LIP, with straight corner tabs out to the M5 holes.
     import gen_cover
@@ -184,8 +187,8 @@ def plate_geometry(w, h):
     m = gen_cover.SKIRT_GAP + gen_cover.WALL_T + PLATE_LIP       # core edge past the PCB edge
     ears = []
     from shapely.geometry import MultiPoint
-    for cx, cy, sx, sy in ((x0 + M5_INSET, y0 + M5_INSET, 0, 0), (x1 - M5_INSET, y0 + M5_INSET, w, 0),
-                           (x0 + M5_INSET, y1 - M5_INSET, 0, h), (x1 - M5_INSET, y1 - M5_INSET, w, h)):
+    for cx, cy, sx, sy in ((hx0, hy0, 0, 0), (hx1, hy0, w, 0),
+                           (hx0, hy1, 0, h), (hx1, hy1, w, h)):
         # straight tapered tab: hull of the hole boss and two points EAR_ROOT along the body edges
         ux, uy = (1 if sx == 0 else -1), (1 if sy == 0 else -1)
         ex, ey = sx - ux * m, sy - uy * m
@@ -194,16 +197,16 @@ def plate_geometry(w, h):
     # left and right edges run straight from ear to ear, tangent to the outside of the cover-screw
     # lobes: no scalloped web between the screws
     reach = COVER_SCREW_X + gen_cover.BOSS_OD / 2 + gen_cover.LOBE_WALL + PLATE_LIP
-    sides = [box(-reach, y0 + M5_INSET, 0, y1 - M5_INSET), box(w, y0 + M5_INSET, w + reach, y1 - M5_INSET)]
+    sides = [box(-reach, hy0, 0, hy1), box(w, hy0, w + reach, hy1)]
     if COVER_ON_STANDOFFS:
         sides = []
     outline = unary_union([core] + ears + sides)
     outline = outline.buffer(EAR_FILLET, 32).buffer(-EAR_FILLET, 32)     # radius inside corners
     outline = outline.buffer(-CORNER_R, 32).buffer(CORNER_R, 32)         # radius outside corners
-    a = (x0 + M5_INSET, y0 + M5_INSET)               # bottom-left: 4-way round locator
-    s = (x1 - M5_INSET, y1 - M5_INSET)               # top-right: 2-way slot aimed at it
-    c1 = (x0 + M5_INSET, y1 - M5_INSET)              # top-left / bottom-right: free clearance
-    c2 = (x1 - M5_INSET, y0 + M5_INSET)
+    a = (hx0, hy0)               # bottom-left: 4-way round locator
+    s = (hx1, hy1)               # top-right: 2-way slot aimed at it
+    c1 = (hx0, hy1)              # top-left / bottom-right: free clearance
+    c2 = (hx1, hy0)
     ang = math.atan2(s[1] - a[1], s[0] - a[0])
     half = LOC_SLOT_FLOAT
     p = (s[0] - half * math.cos(ang), s[1] - half * math.sin(ang))
