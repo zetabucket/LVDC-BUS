@@ -4,14 +4,16 @@
 Reads the hole and through-hole pad positions from kicad/fuse_bus.kicad_pcb (run gen_pcb.py
 first) and writes, in board coordinates (origin = board bottom-left = aux origin, +y up):
 
-  fab_mech/heatsink_plate/heatsink_plate.dxf   laser profile: outline, M5 locators, M3 tap-drill holes, pin windows
-  fab_mech/heatsink_plate/heatsink_plate.step  3D plate (3/16" 5052-H32)
+  fab_mech/heatsink_plate/heatsink_plate.dxf   milling profile: outline, M5 locators, M3 tap-drill holes, pin-clearance pockets
+  fab_mech/heatsink_plate/heatsink_plate.step  3D plate (1/4" 6061-T6, milled)
   fab_mech/tim_pad/tim_pad.dxf                 0.03" TIM pad outline with the same windows and spacer holes
   docs/heatsink_plate.png                      dimensioned overview with the board outline overlaid
 
-Stack (bottom up): plate 4.76 / 0.5 mm insulating shim washers at H1-H8 (compression stop)
+Stack (bottom up): plate 6.35 / 0.5 mm insulating shim washers at H1-H8 (compression stop)
 + TIM pad 0.76 mm compressed to 0.5 mm / board. Every through-hole pin tail on the board's
-back is live (+12 V bus or an output), so the plate gets a window under each one.
+back is live (+12 V bus or an output), so the plate gets a blind rectangular pocket (deboss)
+under each group of them, milled from the board side with R3 inside corners. The heatsink face
+stays whole.
 """
 import math
 import os
@@ -30,7 +32,8 @@ TIM_OUT = os.path.join(FAB, "tim_pad")
 DOCS = os.path.join(DEV, "docs")
 
 IN = 25.4
-PLATE_T = 3 / 16 * IN          # 4.7625 mm, 5052-H32
+PLATE_T = 1 / 4 * IN           # 6.35 mm, 6061-T6, milled
+PLATE_MAT = "6061-T6"
 FLANGE = 13.0                  # M5 corner holes: their 6 mm tool keep-out just clears the cover's R2.6 corner
 CORNER_R = 6.0                 # outside corners (the cover-screw lobes are R6)
 PLATE_LIP = 1.0                # plate edge stands this far outside the top cover's footprint
@@ -46,9 +49,16 @@ M5_CLR = 6.0                   # free M5 clearance holes
 PEM_HOLE = 2.5                 # M3 x 0.5 tap drill, tapped through the plate (7x)
 PEM_PART = "M3 tapped"         # each board hole gets an M3 male-female hex standoff threaded into the plate:
                                # its 6 mm male end passes shim 0.5 + PCB 1.6 and takes 3.9 mm (~8 threads) of
-                               # the 4.76 mm plate, so it never reaches the heatsink face
+                               # the 6.35 mm plate, so it stops 2.45 mm short of the heatsink face
 WIN_CLR = 1.5                  # pin window: pad edge to plate edge, all round
 WIN_CLOSE = 1.0                # merge windows closer than 2 x this into one opening
+POCKET_DEPTH = 4.0             # blind pocket depth from the board face. Tallest pin tail is 2.37 mm under the
+                               # board, 1.87 into the plate past the 0.5 mm TIM gap: 2.1 mm air to the floor,
+                               # 2.35 mm floor left under it
+POCKET_R = 3.0                 # inside corner radius (6 mm end mill)
+POCKET_MIN = 6.5               # smallest pocket side: the cutter is 6.0
+POCKET_WEB = 2.0               # pockets closer than this are merged into one rectangle
+POCKET_SHIM_CLR = 0.5          # pockets stay this far off each nylon shim's footprint
 SHIM_OD = 6.0                  # McMaster 95610A704 nylon washer, M3: ID 3.2, OD 6.0, 0.5-0.7 thick
 COVER_CLR = 3.4                # top cover screw clearance through the plate
 COVER_CSK = 6.3                # 90 deg countersink on the heatsink face: McMaster 95893A192 head (5.5) sits 0.4 below flush
@@ -99,6 +109,40 @@ def windows(pads, extra=0.0):
     # an island of plate left between pins (the DB252 rows) would drop out: cut it with them
     from shapely.geometry import Polygon
     return unary_union([Polygon(g.exterior) for g in polys(u)])   # close small gaps between pins
+
+
+def pockets(pads, screws, w, h, extra=0.0):
+    """Blind rectangular pockets under the pin tails: each window's bounding rectangle (at least
+    POCKET_MIN a side), merged with any neighbour closer than POCKET_WEB until none are, then
+    rounded to POCKET_R in the corners. Returns shapely polygons (grown by extra, for the TIM)."""
+    rects = []
+    for g in polys(windows(pads)):
+        x0, y0, x1, y1 = g.bounds
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        hx, hy = max(x1 - x0, POCKET_MIN) / 2, max(y1 - y0, POCKET_MIN) / 2
+        rects.append((cx - hx, cy - hy, cx + hx, cy + hy))
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(rects)):
+            for j in range(i + 1, len(rects)):
+                if box(*rects[i]).distance(box(*rects[j])) < POCKET_WEB:
+                    a, b = rects[i], rects[j]
+                    rects[i] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                    del rects[j]
+                    merged = True
+                    break
+            if merged:
+                break
+    keep = unary_union([Point(x, y).buffer(SHIM_OD / 2 + POCKET_SHIM_CLR, 32) for _, x, y in screws])
+    out = []
+    for r in sorted(rects):
+        g = box(*r)
+        assert not g.intersects(keep), f"pocket {[round(v, 1) for v in r]} runs under a shim"
+        assert box(0, 0, w, h).contains(g), f"pocket {[round(v, 1) for v in r]} runs past the board edge"
+        g = g.buffer(-POCKET_R, join_style=2).buffer(POCKET_R + extra, 64)
+        out.append(g)
+    return out
 
 
 def polys(geom):
@@ -173,13 +217,14 @@ def main():
     for d in (OUT, TIM_OUT, DOCS):
         os.makedirs(d, exist_ok=True)
     w, h, screws, cover, pads = board_data()
-    win = windows(pads)
+    pk = pockets(pads, screws, w, h)
+    win = unary_union(pk)
     outline, ext, loc, slot, (sp, sq), clr = plate_geometry(w, h)
 
     # ------------------------------------------------------------- plate DXF
     doc = ezdxf.new("R2010", setup=True)
     doc.units = ezdxf.units.MM
-    for name, col in (("CUT", 7), ("PEM_M3", 1), ("CSK_M3", 5), ("NOTES", 3), ("BOARD_REF", 8)):
+    for name, col in (("CUT", 7), ("PEM_M3", 1), ("CSK_M3", 5), ("POCKET", 4), ("NOTES", 3), ("BOARD_REF", 8)):
         doc.layers.add(name, color=col)
     msp = doc.modelspace()
     dxf_poly(msp, outline, "CUT")
@@ -191,20 +236,22 @@ def main():
         msp.add_circle((x, y), PEM_HOLE / 2, dxfattribs={"layer": "PEM_M3"})
     for ref, x, y in cover:
         msp.add_circle((x, y), COVER_CLR / 2, dxfattribs={"layer": "CSK_M3"})
-    dxf_poly(msp, win, "CUT")
+    dxf_poly(msp, win, "POCKET")
     msp.add_lwpolyline([(0, 0), (w, 0), (w, h), (0, h)], close=True, dxfattribs={"layer": "BOARD_REF"})
-    msp.add_text(f"5052-H32 3/16in ({PLATE_T:.2f} mm). PEM_M3 layer: {PEM_HOLE} mm drill thru, tap M3x0.5-6H thru (7x), "
+    msp.add_text(f"{PLATE_MAT} 1/4in ({PLATE_T:.2f} mm), milled. PEM_M3 layer: {PEM_HOLE} mm drill thru, tap M3x0.5-6H thru (7x), "
                  "light chamfer both sides; the heatsink face stays flat (nothing protrudes). "
                  f"CSK_M3 layer: {COVER_CLR} mm thru ({len(cover)}x), then 90 deg countersink to {COVER_CSK} mm on the heatsink face "
-                 "for M3 flat-head plastites into the top cover. Deburr all pin windows. BOARD_REF = PCB outline, do not cut.",
+                 "for M3 flat-head plastites into the top cover. "
+                 f"POCKET layer: {len(pk)} blind pockets {POCKET_DEPTH} mm deep from the board (top) face, R{POCKET_R:.0f} inside corners, "
+                 "flat floor; break edges. BOARD_REF = PCB outline, do not cut.",
                  height=2.5, dxfattribs={"layer": "NOTES"}).set_placement((ext[0], ext[1] - 6))
     doc.saveas(os.path.join(OUT, "heatsink_plate.dxf"))
-    nl, na, nc = arcfit.count(unary_union([outline, slot, win]))
+    nl, na, nc = arcfit.count(unary_union([outline, slot]))
     print(f"plate DXF profile: {nl} lines, {na} arcs, {nc + 1 + len(clr) + len(screws) + len(cover)} circles")
 
     # ---------------------------------------------------------------- TIM DXF
     tim = box(TIM_EDGE, TIM_EDGE, w - TIM_EDGE, h - TIM_EDGE)
-    tim = tim.difference(windows(pads, TIM_WIN_EXTRA))
+    tim = tim.difference(unary_union(pockets(pads, screws, w, h, TIM_WIN_EXTRA)))
     for ref, x, y in screws:
         tim = tim.difference(Point(x, y).buffer(TIM_HOLE / 2, 32))
     doc = ezdxf.new("R2010", setup=True)
@@ -223,10 +270,14 @@ def main():
         holes = [Point(loc).buffer(LOC_D / 2, 64), slot] + \
                 [Point(c).buffer(M5_CLR / 2, 64) for c in clr] + \
                 [Point(x, y).buffer(PEM_HOLE / 2, 32) for _, x, y in screws] + \
-                [Point(x, y).buffer(COVER_CLR / 2, 32) for _, x, y in cover] + polys(win)
+                [Point(x, y).buffer(COVER_CLR / 2, 32) for _, x, y in cover]
         face2d = outline.difference(unary_union(holes))
         face = poly_face(face2d)
         solid = cq.Workplane("XY").add(cq.Solid.extrudeLinear(face, cq.Vector(0, 0, PLATE_T)))
+        for g in pk:                     # blind pin-clearance pockets from the board face
+            pf = poly_face(g)
+            cut = cq.Solid.extrudeLinear(pf, cq.Vector(0, 0, POCKET_DEPTH + 0.01))
+            solid = solid.cut(cq.Workplane().add(cut.translate(cq.Vector(0, 0, PLATE_T - POCKET_DEPTH))))
         for _, x, y in cover:            # 90 deg countersinks on the heatsink (bottom) face
             d = (COVER_CSK - COVER_CLR) / 2
             cone = cq.Solid.makeCone(COVER_CSK / 2, COVER_CLR / 2, d, cq.Vector(x, y, -0.001))
@@ -267,7 +318,7 @@ def main():
     ax.plot([0, w, w, 0, 0], [0, 0, h, h, 0], "--", color="#2a7", lw=0.8)
     ax.text(w / 2, h + 3, f"PCB outline {w:.2f} x {h:.2f}", ha="center", fontsize=7, color="#2a7")
     X0, Y0, X1, Y1 = ext
-    ax.text((X0 + X1) / 2, Y0 - 6, f"Plate {X1 - X0:.2f} x {Y1 - Y0:.2f} x {PLATE_T:.2f} (3/16\") 5052-H32, "
+    ax.text((X0 + X1) / 2, Y0 - 6, f"Plate {X1 - X0:.2f} x {Y1 - Y0:.2f} x {PLATE_T:.2f} (1/4\") {PLATE_MAT} milled, {POCKET_DEPTH} mm R{POCKET_R:.0f} pockets, "
             f"board clamped by M3 hex standoffs in the tapped holes, cover screwed to their tops. Origin = PCB bottom-left.", ha="center", fontsize=7)
     ax.set_aspect("equal")
     ax.set_xlim(X0 - 4, X1 + 4)
@@ -276,8 +327,8 @@ def main():
     fig.savefig(os.path.join(DOCS, "heatsink_plate.png"), bbox_inches="tight")
 
     area_board = w * h
-    print(f"plate {X1 - X0:.2f} x {Y1 - Y0:.2f} mm, windows {win.area:.0f} mm2 "
-          f"({100 * win.area / area_board:.1f}% of board), {len(polys(win))} openings")
+    print(f"plate {X1 - X0:.2f} x {Y1 - Y0:.2f} mm, pockets {win.area:.0f} mm2 "
+          f"({100 * win.area / area_board:.1f}% of board), {len(pk)} pockets {POCKET_DEPTH} deep")
     print(f"TIM {tim.area:.0f} mm2, compression {TIM_T:.2f} -> {TIM_T_COMP} mm "
           f"({100 * (TIM_T - TIM_T_COMP) / TIM_T:.0f}%)")
     print("M3 tapped holes at", [(r, round(x, 2), round(y, 2)) for r, x, y in screws])

@@ -15,7 +15,7 @@ sizes and radii directly. `tools/arcfit.py` rebuilds them from the 2D outlines.
 
 | Folder | Part | Qty | Material / process | Files |
 |---|---|---|---|---|
-| `heatsink_plate/` | Heatsink and mounting plate | 1 | 3/16" (4.76 mm) 5052-H32, laser cut. Secondary op: drill 2.5 and tap 7x M3 through | `heatsink_plate.step`, `heatsink_plate.dxf` |
+| `heatsink_plate/` | Heatsink and mounting plate | 1 | 1/4" (6.35 mm) 6061-T6, CNC milled: profile, 28 blind pin-clearance pockets, drill 2.5 and tap 7x M3 through | `heatsink_plate.step`, `heatsink_plate.dxf` |
 | `tim_pad/` | Thermal pad | 1 | 0.03" (0.76 mm) gap pad, die or knife cut. Compresses to 0.5 mm at the shims | `tim_pad.step`, `tim_pad.dxf` |
 | `top_cover/` | Top cover | 1 | Clear PETG or PC, printed or moulded. 5° draft on the walls, pull +Z | `top_cover.step`, `top_cover.stl` |
 | `assembly/` | Full assembly | - | `snbussy_assembly.step` is the whole unit in position (board bottom at z = 0): the PCBA with KiCad's colours and one node per reference designator, the TIM (compressed to 0.5 mm), plate, cover and all the hardware below. `pcba.step` is KiCad's board export on its own | `snbussy_assembly.step`, `pcba.step` |
@@ -34,20 +34,20 @@ board hole, at H1-H7.
 The washer's thickness band (0.5-0.7) sets the TIM gap: 34-8 % compression of a 0.76 mm pad. Nylon creeps under clamp load; for a tighter, creep-free stop, cut 0.5 mm G-10/FR4 or PEI shims.
 
 ## Heatsink plate
-- 5052-H32, 3/16" (4.76 mm), 164.98 x 194.60 mm overall. The body is about 145.6 x 174.2 mm (the PCB plus the cover's skirt plus a small lip), with straight tapered corner ears out to the M5 holes. The ears are as short as the 6 mm tool keep-out round each M5 hole allows: the cover stays clear of an M5 socket-head (8.5 head) or a 10 mm washer, and a hex key reaches it from above.
+- 6061-T6, 1/4" (6.35 mm), milled, 164.98 x 194.60 mm overall. The body is about 145.6 x 174.2 mm (the PCB plus the cover's skirt plus a small lip), with straight tapered corner ears out to the M5 holes. The ears are as short as the 6 mm tool keep-out round each M5 hole allows: the cover stays clear of an M5 socket-head (8.5 head) or a 10 mm washer, and a hex key reaches it from above.
 - M5 mounting, holes 7 mm in from each plate corner:
   - bottom-left: 5.1 mm round, 4-way locator
   - top-right: 5.1 x 7.1 mm slot aimed at the round hole, 2-way locator
   - top-left, bottom-right: 6.0 mm clearance
-- Board fixing: 7x M3 x 0.5 tapped through holes at H1-H7 (2.5 mm drill). An M3 male-female hex standoff screws through each board hole into the plate and clamps the board with its hex face (steel or brass on the H1-H4 ground pads, which carries the LED ground to the plate). Its 6 mm male end takes 3.9 mm (about 8 threads) of the plate and stops 0.9 mm short of the heatsink face, so that face stays flat. Torque about 0.5 N·m: 5052 threads take roughly twice the preload that gives.
-- DXF layers: CUT = cut through; PEM_M3 = 2.5 mm tap-drill holes, tap M3 x 0.5 through (7x); BOARD_REF = PCB outline, do not cut. No countersinks: nothing screws through the plate from below.
-- Windows under every through-hole pin (F1-F8, J1-J11): pad edge + 1.5 mm, merged where closer than 2 mm.
+- Board fixing: 7x M3 x 0.5 tapped through holes at H1-H7 (2.5 mm drill). An M3 male-female hex standoff screws through each board hole into the plate and clamps the board with its hex face (steel or brass on the H1-H4 ground pads, which carries the LED ground to the plate). Its 6 mm male end takes 3.9 mm (about 8 threads) of the plate and stops 2.45 mm short of the heatsink face, so that face stays flat. Torque about 0.5 N·m: 6061-T6 threads take well over twice the preload that gives.
+- DXF layers: CUT = cut through; PEM_M3 = 2.5 mm tap-drill holes, tap M3 x 0.5 through (7x); POCKET = blind pockets 4.0 mm deep from the board (top) face; BOARD_REF = PCB outline, do not cut. No countersinks: nothing screws through the plate from below.
+- Pin-clearance pockets (debosses) under every through-hole pin (F1-F8, J1-J11): rectangles covering pad edge + 1.5 mm, at least 6.5 mm a side, merged where the web between them would be under 2 mm, with R3 inside corners (6 mm end mill) and a flat floor. 4.0 mm deep: the longest pin tail reaches 1.87 mm into the plate past the 0.5 mm TIM gap, leaving about 2.1 mm air to the floor and 1.9 mm to the walls, with 2.35 mm of floor under it. The heatsink face is unbroken. The pockets stay 0.5 mm off every nylon shim.
 
 ## Stack at each board hole
 plate (tapped) / 0.5 mm nylon washer (isolator) / TIM 0.76 mm compressed to 0.5 mm (34 %) / PCB / M3 hex standoff (board clamp, 5 mm, top at 5.0 mm above the board) / cover boss floor (2.0 mm, resting on the standoff) / DIN 125 washer + M3 x 6 socket-head screw (3.5 mm into the standoff, head top at 10.55 mm, under the rib tops at 11.5 mm). The board stays clamped with the cover off. The nylon washers are the TIM compression stop.
 
 ## Electrical isolation
-The PCB back copper and the thermal vias are the +12 V bus. The plate is normally chassis ground. The TIM must be an electrically insulating gap pad, and no pin tail or solder fillet may reach the plate. Check every window after assembly and hipot / megger the bus to the plate before power-up. H5, H6 and H7 sit in the +12 V pour with 12 mm copper-free rings: the standoff hex (6.35 mm across corners) stays well inside them.
+The PCB back copper and the thermal vias are the +12 V bus. The plate is normally chassis ground. The TIM must be an electrically insulating gap pad, and no pin tail or solder fillet may reach the plate. The pockets are blind, so the tails can't be inspected once the board is down: check tail length (2.4 mm max below the board) and the pockets for chips before assembly, then hipot / megger the bus to the plate before power-up. H5, H6 and H7 sit in the +12 V pour with 12 mm copper-free rings: the standoff hex (6.35 mm across corners) stays well inside them.
 
 ## Top cover
 - Printed in clear PETG or polycarbonate so the blue LEDs and the silkscreen show through. 1.0 mm deck with its underside 8.5 mm above the board (1.1 mm over the ATM holder tops), 1.0 mm skirt standing on the plate 0.8 mm off the PCB edge, R2.6 corners. Footprint about 142.6 x 172.2 mm.

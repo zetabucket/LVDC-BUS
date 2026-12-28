@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_plate as G  # noqa: E402
 import gen_cover as C  # noqa: E402
 from shapely.geometry import Point, box  # noqa: E402
+from shapely.ops import unary_union  # noqa: E402
 
 DEV = G.DEV
 OUT = os.path.join(DEV, "fab_mech")
@@ -156,7 +157,8 @@ def main():
 
     # TIM pad at its free height
     w, h, screws, _, pads = G.board_data()
-    tim2d = box(G.TIM_EDGE, G.TIM_EDGE, w - G.TIM_EDGE, h - G.TIM_EDGE).difference(G.windows(pads, G.TIM_WIN_EXTRA))
+    tim2d = box(G.TIM_EDGE, G.TIM_EDGE, w - G.TIM_EDGE, h - G.TIM_EDGE).difference(
+        unary_union(G.pockets(pads, screws, w, h, G.TIM_WIN_EXTRA)))
     for _, x, y in screws:
         tim2d = tim2d.difference(Point(x, y).buffer(G.TIM_HOLE / 2, 32))
     tim = face_solid(tim2d, 0, TIM_FREE)
