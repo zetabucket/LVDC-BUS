@@ -43,8 +43,7 @@ EAR_R = 7.0                    # corner ear radius about the M5 hole (4 mm edge 
 EAR_ROOT = 22.0                # tab sides meet the PCB edges this far from the corner
 EAR_FILLET = 10.0              # heavy radius where tabs and screw lobes meet the body
 M5_INSET = 7.0                 # M5 hole centre from the plate corner (x and y), nominal
-HOLE_PITCH = (163.0, 184.0)    # corner M5 pattern, centre to centre, whole mm, centred on the board;
-                               # 163 x 184 keeps the M5 tool keep-out (slot ends included) off the cover's corner-joint lobes
+HOLE_PITCH = (151.0, 181.0)    # corner M5 pattern, centre to centre, whole mm, centred on the board
 # corner mounting rule (Shawn): one hole nominal + 0.2 as the 4-way locator, the hole diagonally
 # opposite a 2-way slot nominal + 0.2 wide with 2 mm centre to centre, aimed at the locator, and
 # the other two free clearance at nominal + 15 %
