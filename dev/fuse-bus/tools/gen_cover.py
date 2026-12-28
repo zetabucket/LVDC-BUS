@@ -43,13 +43,12 @@ WASHER_T = 0.5         # DIN 125 M3 washer: 3.2 x 7.0 x 0.5
 NUT_T = 2.4            # ISO 4032 M3 hex nut, 5.5 AF
 STUD_TOP = 16.0 - 4.7625 - 0.5 - 1.6   # FHS-M3-16 tip above the board top (plate 3/16", shim, PCB): 9.14
 BOARD_NUT_TOP = WASHER_T + NUT_T       # board clamp nut top above the board: 2.9
-BOSS_POCKET_D = 8.0    # under the floor: room for the board washer (7.0) and nut (6.35 AC)
 BOSS_FLOOR_T = 2.0     # floor between the board nut and the cover nut
-BOSS_FLOOR_Z = BOARD_NUT_TOP + 0.05    # floor underside rests on the board nut
-CB_D = 7.6             # counterbore: cover nut (6.35 AC) and a thin-wall 5.5 mm nut driver (<= 7.4 OD)
-BOSS_WALL = 1.0
-BOSS_R = CB_D / 2 + BOSS_WALL          # 4.8: fits the edge strips beside the MAXI terminals
-BOSS_FOOT = 1.0        # boss skirt stops this far off the board: clears 0402 / 0603 parts
+BOSS_FLOOR_Z = BOARD_NUT_TOP + 0.05    # floor underside rests on the board nut (no skirt below it)
+CB_D = 7.6             # counterbore at the floor: cover nut (6.35 AC) and a thin-wall 5.5 mm nut driver (<= 7.4 OD)
+BOSS_R = 4.8           # boss radius where it meets the deck: fits the edge strips beside the MAXI terminals
+BOSS_DRAFT = 3.0       # boss outside narrows going down (pull +Z); 3 deg keeps >= 0.8 mm wall at the floor
+BORE_DRAFT = 1.0       # counterbore and stud hole open going up
 COVER_SCREW_CLR = 3.4  # stud clearance through the floor
 SCREW_LAND_R = CB_D / 2 + 0.6          # ribs stay off the counterbore
 DECK_Z = 8.5           # deck underside above the board top: 1.1 mm
@@ -378,32 +377,95 @@ def main():
               [h / 2 + k * RIB_PITCH for k in range(-int(h / RIB_PITCH) - 2, int(h / RIB_PITCH) + 3)]]
     grid = unary_union([ln.buffer(RIB_W / 2, cap_style=2, join_style=2) for ln in lines])
     rims = room.difference(room.buffer(-RIB_W, join_style=2))
-    ribs = unary_union([grid.intersection(room), rims]).buffer(0)
-    ribs = unary_union([p for p in polys(ribs) if p.geom_type == "Polygon" and p.area > 1.0])
+    # each grid bar and each rim ring is drafted as its own simple piece (one outline, at most
+    # the opening it rings), then all are fused: the whole network as one outline with dozens of
+    # pockets is more than the arc fit and the draft can take
+    zr = DECK_Z + DECK_T
+    sq = lambda cs, z: cq.Wire.makePolygon([cq.Vector(a, b, z) for a, b in list(cs)[:-1]], close=True)
+
+    def drafted_piece(p):
+        """p's outline drafted DRAFT going up, its holes opening up by DRAFT; true arcs if the
+        fit takes, else straight segments (still drafted)."""
+        try:
+            r = arcfit.drafted(Polygon(p.exterior), zr, RIB_H, DRAFT)[0]
+            for i in p.interiors:
+                r = r.cut(arcfit.drafted(Polygon(i), zr - 0.01, RIB_H + 0.02, -DRAFT)[0])
+            bb, ob = r.BoundingBox(), outline.bounds
+            if r.isValid() and r.Volume() > 0 and ob[0] - 1 < bb.xmin and ob[1] - 1 < bb.ymin and bb.xmax < ob[2] + 1 and bb.ymax < ob[3] + 1:
+                return r
+        except Exception:
+            pass
+        q = p.simplify(0.01)
+        r = arcfit.drafted_prism(sq(q.exterior.coords, zr), zr, RIB_H, DRAFT)
+        for i in q.interiors:
+            r = r.cut(arcfit.drafted_prism(sq(i.coords, zr - 0.01), zr - 0.01, RIB_H + 0.02, -DRAFT))
+        if not (r.isValid() and r.Volume() > 0):
+            raise RuntimeError("drafted rib piece is not a valid solid")
+        return r
+
+    pieces = [g for ln in lines for g in polys(ln.buffer(RIB_W / 2, cap_style=2, join_style=2).intersection(room))]
+    for P in polys(room):
+        if P.geom_type != "Polygon":
+            continue
+        E = Polygon(P.exterior)
+        rings = [E.difference(E.buffer(-RIB_W, join_style=2))]
+        rings += [Polygon(i).buffer(RIB_W, join_style=2).difference(Polygon(i)) for i in P.interiors]
+        for rg in rings:
+            for g in polys(rg.intersection(P)):
+                if g.geom_type != "Polygon":
+                    continue
+                if len(g.interiors) <= 1:
+                    pieces.append(g)
+                    continue
+                # a ring with several holes (the deck-edge rim): cut it into overlapping spans
+                # across x, so each drafted span's sloped ends sit inside its neighbours
+                gx0, gy0, gx1, gy1 = g.bounds
+                xs = [gx0 + k * RIB_PITCH for k in range(int((gx1 - gx0) / RIB_PITCH) + 2)]
+                ys = [gy0 + k * RIB_PITCH for k in range(int((gy1 - gy0) / RIB_PITCH) + 2)]
+                for xa, xb in zip(xs[:-1], xs[1:]):
+                    for ya, yb in zip(ys[:-1], ys[1:]):
+                        span = g.intersection(box(xa - 0.4, ya - 0.4, xb + 0.4, yb + 0.4))
+                        pieces += [q for q in polys(span) if q.geom_type == "Polygon"]
+    pieces = [g for g in pieces if g.geom_type == "Polygon" and g.area > 0.5]
+    ribs = unary_union(pieces)
     rib_solids = []
-    for p in polys(ribs):
-        r = arcfit.drafted(Polygon(p.exterior), DECK_Z + DECK_T, RIB_H, DRAFT)[0]
-        for i in p.interiors:                 # pockets between ribs open up going up
-            for t in arcfit.drafted(Polygon(i), DECK_Z + DECK_T - 0.01, RIB_H + 0.02, -DRAFT):
-                r = r.cut(t)
-        bb, ob = r.BoundingBox(), outline.bounds
-        if r.Volume() <= 0 or bb.xmin < ob[0] - 1 or bb.ymin < ob[1] - 1 or bb.xmax > ob[2] + 1 or bb.ymax > ob[3] + 1:
-            print(f"rib piece at {[round(v, 1) for v in p.bounds]} rebuilt as a plain prism (arc fit went wrong)")
-            q = p.simplify(0.01)
-            zr = DECK_Z + DECK_T
-            wire = lambda cs: cq.Wire.makePolygon([cq.Vector(a, b, zr) for a, b in list(cs)[:-1]], close=True)
-            face = cq.Face.makeFromWires(wire(q.exterior.coords), [wire(i.coords) for i in q.interiors])
-            r = cq.Solid.extrudeLinear(face, cq.Vector(0, 0, RIB_H))
-            print(f"   plain rib prism volume {r.Volume():.0f}")
-        rib_solids.append(r)
-    body = body.fuse(fuse_all(rib_solids)).clean()
+
+    def add_piece(g, depth=0):
+        """Draft g; if the draft won't take, halve it (overlapping 0.8 mm) and try again."""
+        try:
+            rib_solids.append(drafted_piece(g))
+            return
+        except Exception:
+            if g.area < 2.0:          # a crumb where a rim meets a screw land: leave it out
+                print(f"rib crumb at {[round(v, 1) for v in g.bounds]} ({g.area:.2f} mm2) left out")
+                return
+            if depth >= 6:
+                print(f"rib scrap at {[round(v, 1) for v in g.bounds]} ({g.area:.2f} mm2) won't take a draft: left out")
+                return
+        gx0, gy0, gx1, gy1 = g.bounds
+        if gx1 - gx0 > gy1 - gy0:
+            xm = (gx0 + gx1) / 2
+            halves = [box(gx0 - 1, gy0 - 1, xm + 0.4, gy1 + 1), box(xm - 0.4, gy0 - 1, gx1 + 1, gy1 + 1)]
+        else:
+            ym = (gy0 + gy1) / 2
+            halves = [box(gx0 - 1, gy0 - 1, gx1 + 1, ym + 0.4), box(gx0 - 1, ym - 0.4, gx1 + 1, gy1 + 1)]
+        for hb in halves:
+            for q in polys(g.intersection(hb)):
+                if q.geom_type == "Polygon" and q.area > 0.05:
+                    add_piece(q, depth + 1)
+
+    for g in pieces:
+        add_piece(g)
+    body = body.fuse(*rib_solids).clean()
+    assert len(body.Solids()) == 1 and body.Volume() > 0, "ribs did not fuse into one solid"
+    print(f"ribs: {len(rib_solids)} drafted pieces")
     cover = cq.Workplane().add(body.clean())
     for _, x, y in bosses:      # thread-forming pilots stay straight (screw maker's spec)
         cover = cover.cut(cq.Workplane().workplane(offset=PLATE_TOP - 0.01).center(x, y)
                           .circle(PILOT_D / 2).extrude(PILOT_DEPTH))
-    # counterbored bosses at the studs: boss from the deck down to BOSS_FOOT off the board,
-    # pocket under the floor for the board's washer and nut, the floor, then the counterbore
-    # from the deck top down to the floor (cover washer and nut sit in it)
+    # counterbored bosses at the studs: a drafted cone from the deck down to the floor, whose
+    # underside rests on the board's nut; the stud hole, then the counterbore from the deck top
+    # down to the floor (cover washer and nut sit in it), both drafted open upward
     zt = DECK_Z + DECK_T
     cb_floor = BOSS_FLOOR_Z + BOSS_FLOOR_T
     nut_top = cb_floor + WASHER_T + NUT_T
@@ -416,12 +478,19 @@ def main():
         bc_ = min(c.distance(Point(x, y)) for c in cuts) - BOSS_R
         print(f"  boss {x:.1f}, {y:.1f}: {gap:.2f} mm to the nearest opening, {pb:.2f} to a part body, {bc_:.2f} to a body through the deck")
         V = cq.Vector
-        cyl = lambda r, z0, z1: cq.Solid.makeCylinder(r, z1 - z0, V(x, y, z0))
-        cover = cq.Workplane().add(cover.val().fuse(cyl(BOSS_R, BOSS_FOOT, zt - 0.05), tol=1e-3).clean())
-        cut = cyl(BOSS_POCKET_D / 2, BOSS_FOOT - 0.1, BOSS_FLOOR_Z).fuse(
-            cyl(COVER_SCREW_CLR / 2, BOSS_FLOOR_Z - 0.1, cb_floor + 0.1)).fuse(
-            cyl(CB_D / 2, cb_floor, zt + RIB_H + 1))
-        cover = cq.Workplane().add(cover.val().cut(cut).clean())
+        tb, tc = math.tan(math.radians(BOSS_DRAFT)), math.tan(math.radians(BORE_DRAFT))
+
+        def cone(r0, r1, z0, z1):             # radius r0 at z0 to r1 at z1
+            return cq.Solid.makeCone(r0, r1, z1 - z0, V(x, y, z0))
+        # outside: widest where it meets the deck, narrowing down to the floor underside
+        zb = BOSS_FLOOR_Z
+        boss = cone(BOSS_R - (DECK_Z - zb) * tb, BOSS_R + 0.1 * tb, zb, DECK_Z + 0.1)
+        cover = cq.Workplane().add(cover.val().fuse(boss, tol=1e-3).clean())
+        # stud hole and counterbore both open upward from the floor
+        hole = cone(COVER_SCREW_CLR / 2 - 0.1 * tc, COVER_SCREW_CLR / 2 + (BOSS_FLOOR_T + 0.1) * tc, zb - 0.1, cb_floor)
+        zc = zt + RIB_H + 1
+        bore = cone(CB_D / 2, CB_D / 2 + (zc - cb_floor) * tc, cb_floor, zc)
+        cover = cq.Workplane().add(cover.val().cut(hole.fuse(bore)).clean())
     print(f"counterbored bosses x{len(stand)}: OD {2 * BOSS_R:.1f}, counterbore {CB_D} down to {cb_floor:.2f} mm "
           f"(deck top {zt:.1f}); cover nut top {nut_top:.2f}, stud tip {STUD_TOP:.2f} ({STUD_TOP - nut_top:.2f} past)")
     assert cover.val().isValid(), "cover solid is invalid"
