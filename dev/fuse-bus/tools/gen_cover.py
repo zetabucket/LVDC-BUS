@@ -62,6 +62,14 @@ SKIRT_GAP = 0.8       # skirt inner face to the PCB edge, at the plate
 LOBE_WALL = 1.0       # plastic round each screw boss where it bulges out of the skirt
 COVER_CORNER_R = 2.6  # rounded rectangle round the PCB: the cavity corner (R1.6) still clears the PCB corner
                       # (the slotted one included) without notching them
+CORNER_JOINTS = True  # cover held at its four corners by M3 screws straight into the tapped heatsink,
+                      # outside the PCB; H1-H4 carry no cover load (H5-H7 still screw into their standoffs)
+CJ_X = 6.0            # corner screw centre outboard of the PCB's left / right edge
+CJ_R = 5.5            # cover corner radius at the plate, concentric about each corner screw
+CJ_FLOOR_T = 3.0      # boss floor standing on the plate, under the screw head
+CJ_SCREW_L = 8.0      # ISO 4762 M3 x 8 + DIN 125 washer: 4.5 mm into the 6.35 mm plate
+CJ_HOLE_NOM = 3.0     # corner hole rule: locator / slot nominal + 0.2, the free pair nominal + 15 %
+CJ_SLOT_CC = 2.0
 M5_TOOL_R = 6.0       # from any M5 hole centre: SHCS head 8.5 (or a 10 mm washer) + clearance, hex key from above
 RIB_W = 1.0           # rib width at its root (= wall: thick enough to print, 5 deg draft each side)
 RIB_H = 2.0           # rib height above the deck top
@@ -134,7 +142,7 @@ def board():
             boxes.append(box(x0, y0, x1, y1))
     SILK_WIN = unary_union(boxes).envelope.buffer(SILK_CLR, join_style=2) if boxes else None
     import gen_plate
-    return w, h, gen_plate.cover_screws(w, h)
+    return w, h, ([] if CORNER_JOINTS else gen_plate.cover_screws(w, h))
 
 
 def bodies_through_deck(w, h):
@@ -169,7 +177,34 @@ def bodies_through_deck(w, h):
     return out
 
 
+def corner_joints(w, h):
+    """The four cover screws, outboard of the PCB's left and right edges and placed so each cover
+    corner is an arc of CJ_R about its screw. C1 bottom-left is the 4-way locator, C4 top-right the
+    2-way slot aimed at it, C2 / C3 free."""
+    if not CORNER_JOINTS:
+        return []
+    yb = CJ_R - (SKIRT_GAP + WALL_T)
+    return [("C1", -CJ_X, yb), ("C2", w + CJ_X, yb), ("C3", -CJ_X, h - yb), ("C4", w + CJ_X, h - yb)]
+
+
+def cj_hole(ref, x, y, w, h):
+    """The corner screw's hole through the boss floor (at its narrow, plate end)."""
+    if ref == "C1":
+        return Point(x, y).buffer((CJ_HOLE_NOM + 0.2) / 2, 64)
+    if ref == "C4":
+        (ax, ay) = corner_joints(w, h)[0][1:]
+        a = math.atan2(y - ay, x - ax)
+        d = CJ_SLOT_CC / 2
+        from shapely.geometry import LineString
+        return LineString([(x - d * math.cos(a), y - d * math.sin(a)),
+                           (x + d * math.cos(a), y + d * math.sin(a))]).buffer((CJ_HOLE_NOM + 0.2) / 2, 64)
+    return Point(x, y).buffer(CJ_HOLE_NOM * 1.15 / 2, 64)
+
+
 def cover_outline(w, h, bosses):
+    if CORNER_JOINTS:
+        cj = corner_joints(w, h)
+        return box(cj[0][1], cj[0][2], cj[3][1], cj[3][2]).buffer(CJ_R, 128)
     """The cover's footprint on the plate (before the M5 keep-outs): a rounded rectangle, PCB +
     gap + wall top and bottom, out to LOBE_WALL past the screw bosses left and right, so it
     matches the heatsink plate's straight sides. gen_plate shrink-wraps the plate to this."""
@@ -256,6 +291,11 @@ def main():
     # cavity corners need a radius bigger than the draft run-in (H x tan 5 deg = 0.87 mm) or the
     # drafted corner cone would pass its apex
     cavity = outline.buffer(-WALL_T, 32)            # skirt WALL_T thick all round, bosses stand in it
+    cjs = corner_joints(w, h)
+    if cjs:      # corner bosses: solid from the screw out to the skirt, kept off the PCB edge
+        pcb_zone = box(-SKIRT_GAP, -SKIRT_GAP, w + SKIRT_GAP, h + SKIRT_GAP)
+        cavity = cavity.difference(unary_union([Point(x, y).buffer(CJ_R, 64) for _, x, y in cjs]).difference(pcb_zone))
+        cavity = cavity.buffer(-2.0, 64).buffer(2.0, 64)    # R2 on its corners there: well over the 0.93 mm draft run-in
     # the terminal blocks along the top and bottom edges take their wires from the edge side, so
     # each one's opening runs out through the cover edge: no deck or skirt in the wire entry
     ext = []
@@ -446,7 +486,8 @@ def main():
         hc_run.buffer((DECK_Z + DECK_T - HC_SILL_Z) * tan + RIB_RIM, join_style=2)]))
     room = room.difference(keep_out)
     import gen_plate as _gp
-    stand = [(x, y) for _, x, y in _gp.board_data()[2]]
+    stand = [(x, y) for r, x, y in _gp.board_data()[2] if not (CORNER_JOINTS and r in ("H1", "H2", "H3", "H4"))]
+    room = room.difference(unary_union([Point(x, y).buffer(SCREW_LAND_R, 32) for _, x, y in cjs]))
     room = room.difference(unary_union([Point(c).buffer(SCREW_LAND_R, 32) for c in stand]))
     x0, y0, x1, y1 = outline.bounds
     lines = [LineString([(x, y0), (x, y1)]) for x in
@@ -696,6 +737,24 @@ def main():
         zc = zt + RIB_H + 0.01
         bore = cone(CB_D / 2, CB_D / 2 + (zc - cb_floor) * tc, cb_floor, zc)
         cover = cq.Workplane().add(cover.val().cut(hole.fuse(bore)).clean())
+    # corner joints: counterbore from the rib tops down to a CJ_FLOOR_T floor on the plate, then
+    # the locator / slot / clearance hole through the floor, all opening up at BORE_DRAFT
+    zf = PLATE_TOP + CJ_FLOOR_T
+    tcj = math.tan(math.radians(BORE_DRAFT))
+    td = math.tan(math.radians(DRAFT))
+    for ref, x, y in cjs:
+        V = cq.Vector
+        collar = cq.Solid.makeCone(BOSS_R, BOSS_R - RIB_H * td, RIB_H + 0.05, V(x, y, zt - 0.05)).intersect(skin)
+        cover = cq.Workplane().add(cover.val().fuse(collar, tol=1e-3).clean())
+        zc = zt + RIB_H + 0.01
+        bore = cq.Solid.makeCone(CB_D / 2, CB_D / 2 + (zc - zf) * tcj, zc - zf, V(x, y, zf))
+        hole = arcfit.drafted(cj_hole(ref, x, y, w, h), PLATE_TOP - 0.1, CJ_FLOOR_T + 0.2, -BORE_DRAFT)[0]
+        cover = cq.Workplane().add(cover.val().cut(bore.fuse(hole)).clean())
+    if cjs:
+        print(f"corner joints x{len(cjs)} at {[(r, round(x, 2), round(y, 2)) for r, x, y in cjs]}: R{CJ_R} corners "
+              f"about each, floor {CJ_FLOOR_T} on the plate, M3 x {CJ_SCREW_L:.0f} takes "
+              f"{CJ_SCREW_L - CJ_FLOOR_T - WASHER_T:.1f} mm of the plate; holes C1 {CJ_HOLE_NOM + 0.2:.1f}, "
+              f"C4 {CJ_HOLE_NOM + 0.2:.1f} x {CJ_HOLE_NOM + 0.2 + CJ_SLOT_CC:.1f} slot, C2 / C3 {CJ_HOLE_NOM * 1.15:.2f}")
     print(f"counterbored bosses x{len(stand)}: OD {2 * BOSS_R:.1f}, counterbore {CB_D} down to {cb_floor:.2f} mm "
           f"(deck top {zt:.1f}); on {STANDOFF_L:.0f} mm hex standoffs, M3 x {SCREW_L:.0f} head top {head_top:.2f}, "
           f"{engage:.1f} mm thread in the standoff")

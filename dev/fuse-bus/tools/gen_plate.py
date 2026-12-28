@@ -43,7 +43,8 @@ EAR_R = 7.0                    # corner ear radius about the M5 hole (4 mm edge 
 EAR_ROOT = 22.0                # tab sides meet the PCB edges this far from the corner
 EAR_FILLET = 10.0              # heavy radius where tabs and screw lobes meet the body
 M5_INSET = 7.0                 # M5 hole centre from the plate corner (x and y), nominal
-HOLE_PITCH = (151.0, 181.0)    # corner M5 pattern, centre to centre, whole mm, centred on the board
+HOLE_PITCH = (163.0, 184.0)    # corner M5 pattern, centre to centre, whole mm, centred on the board;
+                               # 163 x 184 keeps the M5 tool keep-out (slot ends included) off the cover's corner-joint lobes
 # corner mounting rule (Shawn): one hole nominal + 0.2 as the 4-way locator, the hole diagonally
 # opposite a 2-way slot nominal + 0.2 wide with 2 mm centre to centre, aimed at the locator, and
 # the other two free clearance at nominal + 15 %
@@ -166,6 +167,9 @@ def cover_screws(w, h):
     """Top cover screw positions: M3 x 12 flat-head thread-forming screws (McMaster 95893A192) up
     through countersinks in the plate, outboard of the PCB, into bosses in the cover. None when the
     cover is screwed into the tops of the board-clamp hex standoffs (in counterbored bosses)."""
+    import gen_cover
+    if gen_cover.CORNER_JOINTS:
+        return gen_cover.corner_joints(w, h)       # M3 tapped through, screws from the top
     if COVER_ON_STANDOFFS:
         return []
     out, n = [], 1
@@ -243,13 +247,11 @@ def main():
     for ref, x, y in screws:
         msp.add_circle((x, y), PEM_HOLE / 2, dxfattribs={"layer": "PEM_M3"})
     for ref, x, y in cover:
-        msp.add_circle((x, y), COVER_CLR / 2, dxfattribs={"layer": "CSK_M3"})
+        msp.add_circle((x, y), PEM_HOLE / 2, dxfattribs={"layer": "PEM_M3"})
     dxf_poly(msp, win, "POCKET")
     msp.add_lwpolyline([(0, 0), (w, 0), (w, h), (0, h)], close=True, dxfattribs={"layer": "BOARD_REF"})
-    msp.add_text(f"{PLATE_MAT} 1/4in ({PLATE_T:.2f} mm), milled. PEM_M3 layer: {PEM_HOLE} mm drill thru, tap M3x0.5-6H thru (7x), "
+    msp.add_text(f"{PLATE_MAT} 1/4in ({PLATE_T:.2f} mm), milled. PEM_M3 layer: {PEM_HOLE} mm drill thru, tap M3x0.5-6H thru ({len(screws) + len(cover)}x: 7 board clamps, {len(cover)} cover corner joints), "
                  "light chamfer both sides; the heatsink face stays flat (nothing protrudes). "
-                 f"CSK_M3 layer: {COVER_CLR} mm thru ({len(cover)}x), then 90 deg countersink to {COVER_CSK} mm on the heatsink face "
-                 "for M3 flat-head plastites into the top cover. "
                  f"POCKET layer: {len(pk)} blind pockets {POCKET_DEPTH} mm deep from the board (top) face, R{POCKET_R:.0f} inside corners, "
                  "flat floor; break edges. BOARD_REF = PCB outline, do not cut.",
                  height=2.5, dxfattribs={"layer": "NOTES"}).set_placement((ext[0], ext[1] - 6))
@@ -278,7 +280,7 @@ def main():
         holes = [Point(loc).buffer(LOC_D / 2, 64), slot] + \
                 [Point(c).buffer(M5_CLR / 2, 64) for c in clr] + \
                 [Point(x, y).buffer(PEM_HOLE / 2, 32) for _, x, y in screws] + \
-                [Point(x, y).buffer(COVER_CLR / 2, 32) for _, x, y in cover]
+                [Point(x, y).buffer(PEM_HOLE / 2, 32) for _, x, y in cover]
         face2d = outline.difference(unary_union(holes))
         face = poly_face(face2d)
         solid = cq.Workplane("XY").add(cq.Solid.extrudeLinear(face, cq.Vector(0, 0, PLATE_T)))
@@ -286,7 +288,7 @@ def main():
             pf = poly_face(g)
             cut = cq.Solid.extrudeLinear(pf, cq.Vector(0, 0, POCKET_DEPTH + 0.01))
             solid = solid.cut(cq.Workplane().add(cut.translate(cq.Vector(0, 0, PLATE_T - POCKET_DEPTH))))
-        for _, x, y in cover:            # 90 deg countersinks on the heatsink (bottom) face
+        for _, x, y in []:               # (no countersinks: the cover screws come from the top) on the heatsink (bottom) face
             d = (COVER_CSK - COVER_CLR) / 2
             cone = cq.Solid.makeCone(COVER_CSK / 2, COVER_CLR / 2, d, cq.Vector(x, y, -0.001))
             solid = solid.cut(cq.Workplane().add(cone))
@@ -323,14 +325,13 @@ def main():
         ax.add_patch(plt.Circle((x, y), SHIM_OD / 2, fill=False, ec="#c00", ls=":", lw=0.6))
         ax.text(x + 2.2, y + 2.2, f"{ref} {PEM_PART}", fontsize=6, color="#c00")
     for ref, x, y in cover:
-        ax.add_patch(plt.Circle((x, y), COVER_CSK / 2, fill=False, ec="#55a", lw=0.8))
-        ax.add_patch(plt.Circle((x, y), COVER_CLR / 2, color="white", ec="#55a", lw=0.6))
-        ax.text(x - 2.2, y + 3.6, f"{ref} CSK", fontsize=6, color="#55a", ha="right")
+        ax.add_patch(plt.Circle((x, y), PEM_HOLE / 2, color="#55a"))
+        ax.text(x, y + 3.0, f"{ref} M3 tapped (cover)", fontsize=6, color="#55a", ha="center")
     ax.plot([0, w, w, 0, 0], [0, 0, h, h, 0], "--", color="#2a7", lw=0.8)
     ax.text(w / 2, h + 3, f"PCB outline {w:.2f} x {h:.2f}", ha="center", fontsize=7, color="#2a7")
     X0, Y0, X1, Y1 = ext
     ax.text((X0 + X1) / 2, Y0 - 6, f"Plate {X1 - X0:.2f} x {Y1 - Y0:.2f} x {PLATE_T:.2f} (1/4\") {PLATE_MAT} milled, {POCKET_DEPTH} mm R{POCKET_R:.0f} pockets, "
-            f"board clamped by M3 hex standoffs in the tapped holes, cover screwed to their tops. Origin = PCB bottom-left.", ha="center", fontsize=7)
+            f"board clamped at H1-H7, cover screwed into C1-C4 and the H5-H7 standoffs. Origin = PCB bottom-left.", ha="center", fontsize=7)
     ax.set_aspect("equal")
     ax.set_xlim(X0 - 4, X1 + 4)
     ax.set_ylim(Y0 - 10, Y1 + 6)
