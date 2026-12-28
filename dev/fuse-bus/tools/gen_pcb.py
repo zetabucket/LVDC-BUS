@@ -427,28 +427,6 @@ def build():
         num_y = (L.MAXI_NUM_Y if kind == "MAXI" else L.ATM_NUM_Y)
         B.silk(px + 1.5 if kind == "MAXI" else c - 0.7, num_y if top else my(num_y), ch, size=1.2)
 
-    # ------------------------------------- high-current output fuse-OK indicators
-    # R and LED lie flat in line, left of the column at the output stud's height, in the bare
-    # corner between the ATM block, the H2 / H3 nut and the column's cover curtain (under the
-    # clear deck). R pad 1 steps right into the output pour; the cathode runs up (down) into
-    # H2's (H3's) GND pad.
-    xr_ = L.HC_X - L.M5_HALF_X0 - 1.0 - 2.9          # R centre: its body 0.3 clear of the curtain foot
-    for k, n in enumerate((29, 30)):
-        top = k == 0
-        y = L.HC_OUT_Y[k]
-        d, r = comps[f"D{n}"], comps[f"R{n}"]
-        for comp, x, pad1_right in ((r, xr_, True), (d, xr_ - 2.8, False)):
-            B.place(comp, x, y, 0)
-            if (B.pad_pos(comp["ref"], 1)[0] > x) != pad1_right:
-                B.fps[comp["ref"]].SetOrientationDegrees(180)
-            B.fps[comp["ref"]].Reference().SetVisible(False)
-        B.track([B.pad_pos(r["ref"], 2), B.pad_pos(d["ref"], 2)], SIG_W, N.led_net(f"HC{k + 1}"))
-        rx, ry = B.pad_pos(r["ref"], 1)
-        B.track([(rx, ry), (L.HC_X - L.M5_LEG_DX / 2, ry)], SIG_W, N.HC[k])   # into J8 / J11's middle left leg
-        kx, ky = B.pad_pos(d["ref"], 1)
-        hy = L.HOLE_C - L.TOP_EXT if top else my(L.HOLE_C - L.TOP_EXT)
-        B.track([(kx, ky), (kx, hy + (2.5 if top else -2.5))], SIG_W, N.GND)   # into H2 / H3's pad
-
     # ------------------------------------------------------------- GND net
     # Perimeter ring in the outboard strip joins H1-H4; each LED band's GND collector runs
     # out sideways to the ring (MAXI bands to the left edge, ATM bands to the right edge),

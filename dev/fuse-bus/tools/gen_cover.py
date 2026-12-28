@@ -96,6 +96,7 @@ WIRE_SPANS = [(x + _L.MARGIN - _L.LEFT_X, y + _L.MARGIN - _L.LEFT_X) for x, y in
               ((_L.MAXI_POLE_X[0] - _MP, _L.MAXI_POLE_X[-1] + _MP),
                (_L.ATM_COL_X[0] - _L.DB_PITCH / 2, _L.ATM_COL_X[-1] + _L.DB_PITCH / 2))]
 HC_SILL_Z = _L.M5_H - 0.5   # the output run-outs leave the skirt standing up to here (board top = 0)
+HC_PLUG_CLR = 0.5     # run-out plug stands this far off the output stud's body
 HC_LUG_SIDE = 1.0     # extra room each side of an M5 output stud's run-out, for a lug swung a little off-axis
 MIN_WEB = 2.5         # deck strips narrower than this are dropped (they would print badly and snap)
 BOSS_OD = 8.0         # at mid-height: 8.5 at the plate, drafting to ~7.5 at the top
@@ -496,6 +497,32 @@ def main():
     if not hc_run.is_empty:
         body = body.cut(fuse_all(tapered(hc_run, HC_SILL_Z, DECK_Z + DECK_T - HC_SILL_Z + 0.02, -DRAFT)))
         print(f"M5 output run-outs open above a {HC_SILL_Z:.1f} mm sill (stud top {_L.M5_H:.1f} mm)")
+        # close the run-outs below the sill: a drafted block from CURTAIN_GAP off the board up to the
+        # sill fills each run-out between the skirt and the stud, 0.5 mm round the stud body, so the
+        # board beside J8 / J11 is covered and nothing dropped at the lug can get under the deck
+        m_ = SKIRT_GAP + WALL_T - 0.5            # plug edge sits 0.5 into the skirt
+        pl = []
+        for (jx, jy), run in zip(HC_M8S, polys(hc_run) if len(polys(hc_run)) == len(HC_M8S) else hc_runs):
+            stud = max([f for f in FOOTPRINTS if f.buffer(0.5).contains(Point(jx, jy))], key=lambda f: f.area)
+            sx0, sy0, sx1, sy1 = stud.envelope.buffer(HC_PLUG_CLR, join_style=2).bounds
+            rx0, _, rx1, _ = run.bounds
+            top = jy > h / 2
+            ye = h + m_ if top else -m_                  # the skirt end
+            yn = sy1 if top else sy0                     # the stud's near edge
+            yc = jy                                      # arms run to the stud's centre line
+            strip = box(rx0, min(ye, yn), rx1, max(ye, yn))
+            arms = [box(rx0, min(yn, yc), sx0, max(yn, yc)), box(sx1, min(yn, yc), rx1, max(yn, yc))]
+            g = fillet(unary_union([strip] + arms), 0.74, R_IN)  # 1.5 mm arms end in a full round
+            others = [f for f in FOOTPRINTS if f is not stud and f.distance(g) < PART_CLR]
+            assert not others, f"run-out plug at {jx:.1f}, {jy:.1f} within {PART_CLR} mm of {len(others)} part bodies"
+            pl.append(g)
+        if pl:
+            for g in pl:
+                pg = tapered(g, CURTAIN_GAP, HC_SILL_Z - CURTAIN_GAP, BOSS_DRAFT)[0]
+                nb = body.fuse(pg)
+                assert pg.isValid() and nb.isValid() and len(nb.Solids()) == 1, "run-out plug won't join the cover"
+                body = nb
+            print(f"run-out plugs: {len(pl)} blocks, {sum(g.area for g in pl):.0f} mm2, {CURTAIN_GAP} mm off the board up to the sill, {HC_PLUG_CLR} mm round each stud")
     # ribs on the deck top: a grid both ways, a rim round every opening and one round the deck
     # edge, all drafted 5 deg. They go on top because the underside sits 0.4 mm over the ATM
     # holders, with no room for ribs.
