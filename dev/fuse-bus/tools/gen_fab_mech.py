@@ -12,7 +12,7 @@ gen_plate.py and gen_cover.py write their parts straight into fab_mech/; run the
 Every part file has its base face on z = 0, with x/y in board coordinates (origin at the PCB's
 bottom-left corner), so the parts line up when placed in a CAD tool. The assembly STEP puts
 them in the stack: board bottom z = 0, 0.5 mm shims/TIM, plate under it, cover on the plate.
-The assembly also carries the bought hardware (McMaster-Carr studs, washers, nuts and cover
+The assembly also carries the bought hardware (hex standoffs, nylon shims, washers and cover
 screws), modelled to catalogue dimensions without threads.
 """
 import math
@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_plate as G  # noqa: E402
 import gen_cover as C  # noqa: E402
 from shapely.geometry import Point, box  # noqa: E402
+from shapely.ops import unary_union  # noqa: E402
 
 DEV = G.DEV
 OUT = os.path.join(DEV, "fab_mech")
@@ -114,32 +115,42 @@ def add_hardware(a, screws, cover_screws, z_plate):
     steel, nylon, black = cq.Color(0.80, 0.80, 0.82), cq.Color(0.92, 0.90, 0.82), cq.Color(0.15, 0.15, 0.17)
     bt = C.BOARD_T
     for ref, x, y in screws:
-        # PEM FHS-M3-16: flush head pressed into the plate's heatsink face, 16 mm long
-        stud = (cq.Workplane().circle(2.1).extrude(0.9).faces(">Z").workplane().circle(1.5).extrude(16 - 0.9)
-                .translate((x, y, z_plate)))
-        a.add(stud, name=f"pem_stud_FHS-M3-16_{ref}", color=steel)
         # 95610A704 nylon washer 3.2 x 6.0 x 0.5: TIM compression stop and isolator
         shim = cq.Workplane().circle(G.SHIM_OD / 2).circle(1.6).extrude(SHIM_T).translate((x, y, -SHIM_T))
         a.add(shim, name=f"nylon_washer_M3_{ref}", color=nylon)
-
-        def washer_nut(z, tag):
-            w_ = cq.Workplane().circle(3.5).circle(1.6).extrude(C.WASHER_T).translate((x, y, z))
+        def shcs(zw, length, tag):
+            """DIN 125 washer at zw, then an ISO 4762 M3 socket-head screw of the given length."""
+            w_ = cq.Workplane().circle(3.5).circle(1.6).extrude(C.WASHER_T).translate((x, y, zw))
             a.add(w_, name=f"washer_DIN125_M3_{tag}_{ref}", color=steel)
-            n_ = (cq.Workplane().polygon(6, 5.5 / math.cos(math.radians(30))).extrude(C.NUT_T)
-                  .faces(">Z").workplane().hole(2.5).translate((x, y, z + C.WASHER_T)))
-            a.add(n_, name=f"nut_ISO4032_M3_{tag}_{ref}", color=steel)
-        # board clamp: DIN 125 washer on the GND pad and an M3 nut (metal to metal, keeps the
-        # H1-H4 ground path); the cover boss floor sits on that nut and the cover's own washer
-        # and nut go down its counterbore
-        washer_nut(bt, "board")
-        washer_nut(bt + C.BOSS_FLOOR_Z + C.BOSS_FLOOR_T, "cover")
+            zh = zw + C.WASHER_T
+            sc = (cq.Workplane().circle(2.75).extrude(C.HEAD_H).faces(">Z").workplane()
+                  .polygon(6, 2.5 / math.cos(math.radians(30))).cutBlind(-1.5).translate((x, y, zh)))
+            sc = sc.union(cq.Workplane().circle(1.5).extrude(length).translate((x, y, zh - length)))
+            a.add(sc, name=f"shcs_ISO4762_M3x{length:g}_{tag}_{ref}", color=black)
+        if C.CORNER_JOINTS and ref in ("H1", "H2", "H3", "H4"):
+            # board clamp only (the cover is held at its own corner joints): washer and M3 x 8
+            # through the board into the tapped plate, 5.4 mm of thread, short of the heatsink face
+            shcs(bt, 8, "board")
+            continue
+        # M3 male-female hex standoff, 5.5 AF x 5 mm body, 6 mm male thread: the male end goes
+        # through the board and shim into the tapped plate and the hex clamps the board
+        hx = (cq.Workplane().polygon(6, C.STANDOFF_AF / math.cos(math.radians(30))).extrude(C.STANDOFF_L)
+              .faces(">Z").workplane().hole(2.5, C.STANDOFF_L - 0.5).translate((x, y, bt)))
+        male = cq.Workplane().circle(1.5).extrude(6.0).translate((x, y, bt - 6.0))
+        a.add(hx.union(male), name=f"standoff_hex_MF_M3x5_{ref}", color=steel)
+        # cover: washer on the boss floor, then an M3 x 6 socket-head cap screw into the standoff
+        shcs(bt + C.BOSS_FLOOR_Z + C.BOSS_FLOOR_T, C.SCREW_L, "cover")
     for ref, x, y in cover_screws:
-        # 95893A192 M3 x 12 90 deg flat-head thread-forming screw, head in the plate countersink,
-        # 0.4 below the heatsink face; length measured from the top of the head
-        z0 = z_plate + 0.4
-        head = cq.Solid.makeCone(2.75, 1.5, 1.25, cq.Vector(x, y, z0))
-        shank = cq.Solid.makeCylinder(1.5, 12 - 1.25, cq.Vector(x, y, z0 + 1.25))
-        a.add(head.fuse(shank), name=f"plastite_M3x12_{ref}", color=black)
+        # cover corner joint: washer on the boss floor (which stands on the plate), M3 x 8
+        # socket-head screw down into the tapped plate
+        zw = z_plate + G.PLATE_T + C.CJ_FLOOR_T
+        w_ = cq.Workplane().circle(3.5).circle(1.6).extrude(C.WASHER_T).translate((x, y, zw))
+        a.add(w_, name=f"washer_DIN125_M3_corner_{ref}", color=steel)
+        zh = zw + C.WASHER_T
+        sc = (cq.Workplane().circle(2.75).extrude(C.HEAD_H).faces(">Z").workplane()
+              .polygon(6, 2.5 / math.cos(math.radians(30))).cutBlind(-1.5).translate((x, y, zh)))
+        sc = sc.union(cq.Workplane().circle(1.5).extrude(C.CJ_SCREW_L).translate((x, y, zh - C.CJ_SCREW_L)))
+        a.add(sc, name=f"shcs_ISO4762_M3x8_corner_{ref}", color=black)
 
 
 def main():
@@ -156,7 +167,8 @@ def main():
 
     # TIM pad at its free height
     w, h, screws, _, pads = G.board_data()
-    tim2d = box(G.TIM_EDGE, G.TIM_EDGE, w - G.TIM_EDGE, h - G.TIM_EDGE).difference(G.windows(pads, G.TIM_WIN_EXTRA))
+    tim2d = box(G.TIM_EDGE, G.TIM_EDGE, w - G.TIM_EDGE, h - G.TIM_EDGE).difference(
+        unary_union(G.pockets(pads, screws, w, h, G.TIM_WIN_EXTRA)))
     for _, x, y in screws:
         tim2d = tim2d.difference(Point(x, y).buffer(G.TIM_HOLE / 2, 32))
     tim = face_solid(tim2d, 0, TIM_FREE)

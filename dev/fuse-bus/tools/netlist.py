@@ -94,16 +94,7 @@ def components():
         comps.append(dict(ref=f"D{n}", value=LED_VALUE, footprint="FuseBus:LED_0402_1005Metric",
                           symbol="Device:LED", pins={"1": GND, "2": led_net(ch)},
                           mpn="XINGLIGHT XL-1005UBC"))
-    # fuse-OK indicator on each high-current output (load side to GND, as on the 28 channels):
-    # only valid while the output feeds a pure load, not a source such as a DC-DC or charger
-    for k, n in enumerate((29, 30)):
-        ch = f"HC{k + 1}"
-        comps.append(dict(ref=f"R{n}", value=R_VALUE, footprint="FuseBus:R_0603_1608Metric",
-                          symbol="Device:R", pins={"1": HC[k], "2": led_net(ch)},
-                          mpn="15k 1% 0603"))
-        comps.append(dict(ref=f"D{n}", value=LED_VALUE, footprint="FuseBus:LED_0402_1005Metric",
-                          symbol="Device:LED", pins={"1": GND, "2": led_net(ch)},
-                          mpn="XINGLIGHT XL-1005UBC"))
+    # no fuse-OK LED on the high-current outputs (removed at Shawn's request)
     for k in range(1, 5):
         comps.append(dict(ref=f"H{k}", value="M3 GND", footprint="FuseBus:MountingHole_3.2mm_M3_Pad7.0",
                           symbol="Mechanical:MountingHole_Pad", pins={"1": GND}, mpn="-"))
