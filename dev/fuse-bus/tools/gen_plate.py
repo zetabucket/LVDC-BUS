@@ -186,7 +186,7 @@ def plate_geometry(w, h):
     # The body is shrink-wrapped to the top cover's footprint (a rounded rectangle round the PCB and the cover
     # screws) plus PLATE_LIP, with straight corner tabs out to the M5 holes.
     import gen_cover
-    core = gen_cover.cover_outline(w, h, cover_screws(w, h)).buffer(PLATE_LIP, 32)
+    core = gen_cover.cover_outline(w, h, cover_screws(w, h)).buffer(PLATE_LIP, 256)
     m = gen_cover.SKIRT_GAP + gen_cover.WALL_T + PLATE_LIP       # core edge past the PCB edge
     ears = []
     from shapely.geometry import MultiPoint
@@ -204,8 +204,8 @@ def plate_geometry(w, h):
     if COVER_ON_STANDOFFS:
         sides = []
     outline = unary_union([core] + ears + sides)
-    outline = outline.buffer(EAR_FILLET, 32).buffer(-EAR_FILLET, 32)     # radius inside corners
-    outline = outline.buffer(-CORNER_R, 32).buffer(CORNER_R, 32)         # radius outside corners
+    outline = outline.buffer(EAR_FILLET, 256).buffer(-EAR_FILLET, 256)     # radius inside corners
+    outline = outline.buffer(-CORNER_R, 256).buffer(CORNER_R, 256)         # radius outside corners
     a = (hx0, hy0)               # bottom-left: 4-way round locator
     s = (hx1, hy1)               # top-right: 2-way slot aimed at it
     c1 = (hx0, hy1)              # top-left / bottom-right: free clearance

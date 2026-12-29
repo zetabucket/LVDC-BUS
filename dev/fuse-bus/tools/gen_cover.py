@@ -72,7 +72,8 @@ CJ_X = 6.0            # joint screw centre outboard of the PCB's left / right ed
 CJ_Y = 20.0           # and this far in from the PCB's top / bottom edge, toward the midline
 CJ_R = 5.8            # lobe tip radius at the plate, concentric about each joint screw (1.3 mm wall round the counterbore at the top)
 CJ_LOBE_ROOT = 3.0    # lobe flanks run back to the skirt this far either side of the tip circle
-CJ_BLEND = 3.0        # radius where a lobe flank meets the skirt
+CJ_BLEND = 3.0        # radius where a lobe flank meets the skirt (on the corner side)
+CJ_MID_R = 11.0       # ... and on the midline side: concentric with the plate's R10 there (1 mm lip)
 CJ_FLOOR_T = 3.0      # boss floor standing on the plate, under the screw head
 CJ_SCREW_L = 8.0      # ISO 4762 M3 x 8 + DIN 125 washer: 4.5 mm into the 6.35 mm plate
 CJ_HOLE_NOM = 3.0     # corner hole rule: locator / slot nominal + 0.2, the free pair nominal + 15 %
@@ -203,7 +204,10 @@ def cj_lobes(w, h):
         ex = -m if x < 0 else w + m
         root = box(min(ex, ex - 1 if x < 0 else ex + 1), y - CJ_R - CJ_LOBE_ROOT, max(ex, ex - 1 if x < 0 else ex + 1),
                    y + CJ_R + CJ_LOBE_ROOT)
-        root = box(ex - 0.5, y - CJ_R - CJ_LOBE_ROOT, ex + 0.5, y + CJ_R + CJ_LOBE_ROOT)
+        # the flank runs back to the skirt on the corner side only: on the midline side the tip
+        # circle meets the skirt through the CJ_MID_R blend (cj_mid_blends)
+        c = -1 if y < h / 2 else 1               # toward the nearer top / bottom edge
+        root = box(ex - 0.5, min(y, y + c * (CJ_R + CJ_LOBE_ROOT)), ex + 0.5, max(y, y + c * (CJ_R + CJ_LOBE_ROOT)))
         out.append(unary_union([Point(x, y).buffer(CJ_R, 128), root]).convex_hull)
     return out
 
@@ -228,7 +232,28 @@ def cover_outline(w, h, bosses):
         r = COVER_CORNER_R
         base = box(-m, -m, w + m, h + m).buffer(-r, join_style=2).buffer(r, 32)
         g = unary_union([base] + cj_lobes(w, h))
-        return g.buffer(CJ_BLEND, 64).buffer(-CJ_BLEND, 64)     # blend the lobe flanks into the skirt
+        g = g.buffer(CJ_BLEND, 64).buffer(-CJ_BLEND, 64)     # blend the lobe flanks into the skirt
+        return unary_union([g] + cj_mid_blends(w, h))
+
+
+def cj_mid_blends(w, h):
+    """Each lobe's flank on the midline side runs into the skirt on a CJ_MID_R arc, concentric with
+    the heatsink plate's R(CJ_MID_R - PLATE_LIP) blend there (the plate edge stands PLATE_LIP outside
+    the cover), so the cover and plate edges stay parallel round the curve. Returns the fill pieces."""
+    m = SKIRT_GAP + WALL_T
+    out = []
+    for _, jx, jy in corner_joints(w, h):
+        sx = 1 if jx > w / 2 else -1            # outward
+        sy = 1 if jy < h / 2 else -1            # toward the midline
+        side = w + m if sx > 0 else -m          # skirt's outer face
+        cx = side + sx * CJ_MID_R               # blend centre: CJ_MID_R off the skirt face...
+        dx = abs(cx - jx)
+        dy = math.sqrt((CJ_R + CJ_MID_R) ** 2 - dx ** 2)   # ...and tangent to the lobe's tip circle
+        cy = jy + sy * dy
+        t_lobe = (jx + (cx - jx) * CJ_R / (CJ_R + CJ_MID_R), jy + (cy - jy) * CJ_R / (CJ_R + CJ_MID_R))
+        P = Polygon([(cx, cy), (side, cy), (side, jy), (jx, jy), t_lobe]).buffer(0)
+        out.append(P.difference(Point(cx, cy).buffer(CJ_MID_R, 256)))
+    return out
     m = SKIRT_GAP + WALL_T
     xs = [x for _, x, _ in bosses]
     x0 = min([-m] + [x - BOSS_OD / 2 - LOBE_WALL for x in xs])
@@ -368,6 +393,7 @@ def main():
     if cjs:      # corner bosses: solid from the screw out to the skirt, kept off the PCB edge
         pcb_zone = box(-SKIRT_GAP, -SKIRT_GAP, w + SKIRT_GAP, h + SKIRT_GAP)
         cavity = cavity.difference(unary_union(cj_lobes(w, h)).buffer(CJ_BLEND, 64).difference(pcb_zone))
+        cavity = cavity.intersection(pcb_zone)          # never hollow the lobes or their blends
     # the terminal blocks along the top and bottom edges take their wires from the edge side, so
     # each one's opening runs out through the cover edge: no deck or skirt in the wire entry
     ext = []
