@@ -118,10 +118,10 @@ def add_hardware(a, screws, cover_screws, z_plate):
         # 95610A704 nylon washer 3.2 x 6.0 x 0.5: TIM compression stop and isolator
         shim = cq.Workplane().circle(G.SHIM_OD / 2).circle(1.6).extrude(SHIM_T).translate((x, y, -SHIM_T))
         a.add(shim, name=f"nylon_washer_M3_{ref}", color=nylon)
-        def shcs(zw, length, tag):
-            """DIN 125 washer at zw, then an ISO 4762 M3 socket-head screw of the given length."""
-            w_ = cq.Workplane().circle(3.5).circle(1.6).extrude(C.WASHER_T).translate((x, y, zw))
-            a.add(w_, name=f"washer_DIN125_M3_{tag}_{ref}", color=steel)
+        def shcs(zw, length, tag, wod=7.0, wstd="DIN125"):
+            """Washer (DIN 125, or DIN 433 at 6.0 OD) at zw, then an ISO 4762 M3 socket-head screw of the given length."""
+            w_ = cq.Workplane().circle(wod / 2).circle(1.6).extrude(C.WASHER_T).translate((x, y, zw))
+            a.add(w_, name=f"washer_{wstd}_M3_{tag}_{ref}", color=steel)
             zh = zw + C.WASHER_T
             sc = (cq.Workplane().circle(2.75).extrude(C.HEAD_H).faces(">Z").workplane()
                   .polygon(6, 2.5 / math.cos(math.radians(30))).cutBlind(-1.5).translate((x, y, zh)))
@@ -138,14 +138,14 @@ def add_hardware(a, screws, cover_screws, z_plate):
               .faces(">Z").workplane().hole(2.5, C.STANDOFF_L - 0.5).translate((x, y, bt)))
         male = cq.Workplane().circle(1.5).extrude(6.0).translate((x, y, bt - 6.0))
         a.add(hx.union(male), name=f"standoff_hex_MF_M3x5_{ref}", color=steel)
-        # cover: washer on the boss floor, then an M3 x 6 socket-head cap screw into the standoff
-        shcs(bt + C.BOSS_FLOOR_Z + C.BOSS_FLOOR_T, C.SCREW_L, "cover")
+        # cover: DIN 433 washer on the boss floor, then an M3 x 6 socket-head cap screw into the standoff
+        shcs(bt + C.BOSS_FLOOR_Z + C.BOSS_FLOOR_T, C.SCREW_L, "cover", C.CB_WASHER_OD, "DIN433")
     for ref, x, y in cover_screws:
-        # cover corner joint: washer on the boss floor (which stands on the plate), M3 x 8
+        # cover corner joint: DIN 433 washer on the boss floor (which stands on the plate), M3 x 8
         # socket-head screw down into the tapped plate
         zw = z_plate + G.PLATE_T + C.CJ_FLOOR_T
-        w_ = cq.Workplane().circle(3.5).circle(1.6).extrude(C.WASHER_T).translate((x, y, zw))
-        a.add(w_, name=f"washer_DIN125_M3_corner_{ref}", color=steel)
+        w_ = cq.Workplane().circle(C.CB_WASHER_OD / 2).circle(1.6).extrude(C.WASHER_T).translate((x, y, zw))
+        a.add(w_, name=f"washer_DIN433_M3_corner_{ref}", color=steel)
         zh = zw + C.WASHER_T
         sc = (cq.Workplane().circle(2.75).extrude(C.HEAD_H).faces(">Z").workplane()
               .polygon(6, 2.5 / math.cos(math.radians(30))).cutBlind(-1.5).translate((x, y, zh)))
