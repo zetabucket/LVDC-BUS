@@ -132,10 +132,8 @@ def add_hardware(a, screws, cover_screws, z_plate):
             # through the board into the tapped plate, 5.4 mm of thread, short of the heatsink face
             shcs(bt, 8, "board")
             continue
-        # SPIROL CL6000 M3 x 8 aluminium compression limiter in the cover boss, standing on the
-        # board; DIN 433 washer on its top and an M3 x 16 screw through board and shim into the plate
-        lim = cq.Workplane().circle(C.LIMITER_OD / 2).circle(C.LIMITER_ID / 2).extrude(C.LIMITER_L).translate((x, y, bt))
-        a.add(lim, name=f"compression_limiter_CL6000_M3x8_{ref}", color=cq.Color(0.75, 0.77, 0.80))
+        # cover boss foot on the board: DIN 433 washer on the counterbore floor and an M3 x 16
+        # screw through boss, board and shim into the plate
         shcs(bt + C.LIMITER_L, C.SCREW_L, "clamp", C.CB_WASHER_OD, "DIN433")
     for ref, x, y in cover_screws:
         # cover corner joint: DIN 433 washer on the boss floor (which stands on the plate), M3 x 8
