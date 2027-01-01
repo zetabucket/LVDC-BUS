@@ -38,25 +38,27 @@ PCB = os.path.join(DEV, "kicad", "fuse_bus.kicad_pcb")
 OUT = os.path.join(DEV, "fab_mech", "top_cover")
 DOCS = os.path.join(DEV, "docs")
 
-# Each board hole (H1-H7) gets an M3 male-female hex standoff (5.5 AF, 5 mm body, 6 mm male
-# thread) screwed through the board into the tapped plate: it clamps the board on its own, metal
-# to metal, whether the cover is on or not. The cover's boss floor rests on the standoff top and
-# an M3 x 6 socket-head screw with a DIN 125 washer, down a deep counterbore, holds it there.
-WASHER_T = 0.5         # DIN 125 M3 washer: 3.2 x 7.0 x 0.5
-STANDOFF_L = 5.0       # hex standoff body above the board (its male end is below the board top)
-STANDOFF_AF = 5.5
+# H5-H7: the cover clamps the board straight to the plate. Each boss comes down to the board top
+# and carries a SPIROL CL6000 aluminium compression limiter standing on the board's bare FR4 (the
+# 12 mm copper-free ring round each hole): one M3 socket-head screw goes washer / limiter / board
+# / nylon shim into the tapped plate. The clamp load runs through metal and FR4 only, never through
+# the plastic, so the PETG/PC can't creep and let the TIM clamp relax.
+WASHER_T = 0.5         # DIN 433 / DIN 125 M3 washer thickness
 HEAD_H = 3.0           # ISO 4762 M3 socket head: 5.5 dia x 3.0
-SCREW_L = 6.0          # M3 x 6 socket-head cap screw
-BOARD_NUT_TOP = STANDOFF_L             # board clamp (standoff) top above the board
-BOSS_FLOOR_T = 2.0     # floor between the standoff top and the screw head
-BOSS_FLOOR_Z = BOARD_NUT_TOP + 0.05    # floor underside rests on the standoff (no skirt below it)
-CB_D = 6.4             # standoff boss counterbore at the floor: DIN 433 washer (6.0) and the 5.5 mm screw head
+LIMITER_L = 8.0        # SPIROL CMPL 3 x 8 AK CL6000 (M3, knurled, plain aluminium)
+LIMITER_ID = 4.1       # its bore (4.05-4.15)
+LIMITER_OD = 5.5       # its body (5.42-5.58); knurl 5.83 bites into the host hole
+LIMITER_HOLE = 5.65    # host hole, SPIROL's 5.61-5.69: straight (no draft) so the knurl holds
+BOSS_GAP = 0.15        # plastic boss stands this far off the board, so only the limiter bears on it
+SCREW_L = 16.0         # ISO 4762 M3 x 16: washer 0.5 + limiter 8 + board 1.6 + shim 0.5, then 5.4 mm in the 6.35 mm plate
+BOSS_FLOOR_T = 0.0     # (no floor: the limiter is the floor)
+BOSS_FLOOR_Z = LIMITER_L               # counterbore floor = limiter top
+CB_D = 6.4             # counterbore above the limiter: DIN 433 washer (6.0) and the 5.5 mm screw head
 CB_WASHER_OD = 6.0     # DIN 433 M3: 3.2 x 6.0 x 0.5 (small series, so the bore keeps 1 mm of wall beside the MAXI openings)
 CJ_CB_D = 6.4          # corner joint counterbore: DIN 433 washer (6.0) and the 5.5 mm screw head
 BOSS_R = 4.8           # boss radius where it meets the deck: 1.4 mm wall round the counterbore at the floor
 BOSS_DRAFT = 3.0       # boss outside narrows going down (pull +Z)
 BORE_DRAFT = 3.0       # counterbore and screw hole open going up (3 deg minimum on plastic)
-COVER_SCREW_CLR = 3.4  # screw clearance through the floor
 SCREW_LAND_R = CJ_CB_D / 2 + 0.6       # ribs stay off the counterbores
 DECK_Z = 8.5           # deck underside above the board top: 1.1 mm
                       # over the ATM holder tops (7.4), so the deck laps over the holders
@@ -503,7 +505,7 @@ def main():
     # both have opened up most by their draft: an opening that comes closer is cut back on an arc
     # (H6 sits between two MAXI holders' openings)
     tb_ = math.tan(math.radians(BORE_DRAFT))
-    cb_top_r = CB_D / 2 + (DECK_Z + DECK_T + RIB_H - BOSS_FLOOR_Z - BOSS_FLOOR_T) * tb_
+    cb_top_r = CB_D / 2 + (DECK_Z + DECK_T + RIB_H - LIMITER_L) * tb_
     clip_r = cb_top_r + MIN_WALL + (DECK_T + RIB_H) * math.tan(math.radians(DRAFT)) + 0.05
     import gen_plate as _gp0
     for r_, x, y in _gp0.board_data()[2]:
@@ -863,15 +865,16 @@ def main():
     for _, x, y in bosses:      # thread-forming pilots stay straight (screw maker's spec)
         cover = cover.cut(cq.Workplane().workplane(offset=PLATE_TOP - 0.01).center(x, y)
                           .circle(PILOT_D / 2).extrude(PILOT_DEPTH))
-    # counterbored bosses at the standoffs: a drafted cone from the deck down to the floor, whose
-    # underside rests on the standoff top; the screw hole, then the counterbore from the deck top
-    # down to the floor (cover washer and screw head sit in it), both drafted open upward
+    # clamp bosses at H5-H7: a drafted cone from the deck down to BOSS_GAP off the board, with the
+    # compression limiter's straight host hole up its middle and the counterbore (washer and screw
+    # head) from the limiter top up to the rib tops, drafted open upward
     zt = DECK_Z + DECK_T
-    cb_floor = BOSS_FLOOR_Z + BOSS_FLOOR_T
+    cb_floor = LIMITER_L
     head_top = cb_floor + WASHER_T + HEAD_H
-    engage = SCREW_L - BOSS_FLOOR_T - WASHER_T
+    engage = SCREW_L - WASHER_T - LIMITER_L - BOARD_T - SHIM_T
+    import gen_plate as _gp2
     assert head_top <= DECK_Z + DECK_T + RIB_H, f"screw head top {head_top:.2f} stands above the rib tops"
-    assert 2.5 <= engage < STANDOFF_L, f"screw takes {engage:.2f} mm of the {STANDOFF_L} mm standoff"
+    assert 4.5 <= engage <= _gp2.PLATE_T - 0.5, f"screw takes {engage:.2f} mm of the {_gp2.PLATE_T} mm plate"
     skin = fuse_all(tapered(outline, PLATE_TOP, H + RIB_H, DRAFT))     # the skirt's outer face carried up
     for x, y in stand:
         bc = Point(x, y).buffer(BOSS_R, 64)
@@ -885,16 +888,17 @@ def main():
 
         def cone(r0, r1, z0, z1):             # radius r0 at z0 to r1 at z1
             return cq.Solid.makeCone(r0, r1, z1 - z0, V(x, y, z0))
-        # outside: widest where it meets the deck, narrowing down to the floor underside
-        zb = BOSS_FLOOR_Z
+        # outside: widest where it meets the deck, narrowing down to just off the board
+        zb = BOSS_GAP
         boss = cone(BOSS_R - (DECK_Z - zb) * tb, BOSS_R + 0.1 * tb, zb, DECK_Z + 0.1)
+        assert BOSS_R - (DECK_Z - zb) * tb - LIMITER_HOLE / 2 >= MIN_WALL, "boss wall round the limiter under 1 mm"
         # collar on the deck top, up to the rib tops: the counterbore starts flush with the ribs
         td = math.tan(math.radians(DRAFT))
         collar = cone(BOSS_R, BOSS_R - RIB_H * td, zt - 0.05, zt + RIB_H).intersect(skin)   # never past the skirt face
         boss = boss.fuse(collar)
         cover = cq.Workplane().add(sclean(cover.val().fuse(boss, tol=1e-3)))
-        # screw hole and counterbore both open upward from the floor
-        hole = cone(COVER_SCREW_CLR / 2 - 0.1 * tc, COVER_SCREW_CLR / 2 + (BOSS_FLOOR_T + 0.1) * tc, zb - 0.1, cb_floor)
+        # limiter host hole, straight from the boss foot to the limiter top; counterbore above it
+        hole = cq.Solid.makeCylinder(LIMITER_HOLE / 2, cb_floor + 0.001 - (zb - 0.1), V(x, y, zb - 0.1))
         zc = zt + RIB_H + 0.01
         bore = cone(CB_D / 2, CB_D / 2 + (zc - cb_floor) * tc, cb_floor, zc)
         cover = cq.Workplane().add(sclean(cover.val().cut(hole.fuse(bore))))
@@ -925,9 +929,9 @@ def main():
               f"lobe tips about each, floor {CJ_FLOOR_T} on the plate, M3 x {CJ_SCREW_L:.0f} takes "
               f"{CJ_SCREW_L - CJ_FLOOR_T - WASHER_T:.1f} mm of the plate; holes C1 {CJ_HOLE_NOM + 0.2:.1f}, "
               f"C4 {CJ_HOLE_NOM + 0.2:.1f} x {CJ_HOLE_NOM + 0.2 + CJ_SLOT_CC:.1f} slot, C2 / C3 {CJ_HOLE_NOM * 1.15:.2f}")
-    print(f"counterbored bosses x{len(stand)}: OD {2 * BOSS_R:.1f}, counterbore {CB_D} down to {cb_floor:.2f} mm "
-          f"(deck top {zt:.1f}); on {STANDOFF_L:.0f} mm hex standoffs, M3 x {SCREW_L:.0f} head top {head_top:.2f}, "
-          f"{engage:.1f} mm thread in the standoff")
+    print(f"clamp bosses x{len(stand)}: OD {2 * BOSS_R:.1f} at the deck, foot {BOSS_GAP} mm off the board, "
+          f"{LIMITER_HOLE} mm host hole for a {LIMITER_L:.0f} mm CL6000 limiter on the board, counterbore {CB_D} from "
+          f"{cb_floor:.1f} mm; M3 x {SCREW_L:.0f} head top {head_top:.2f} (rib tops {zt + RIB_H:.1f}), {engage:.1f} mm into the plate")
     assert cover.val().isValid(), "cover solid is invalid"
     os.makedirs(OUT, exist_ok=True)
     os.makedirs(DOCS, exist_ok=True)

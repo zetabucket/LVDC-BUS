@@ -159,7 +159,7 @@ def polys(geom):
 from arcfit import ring_wire, poly_face  # noqa: E402,F401
 import arcfit  # noqa: E402
 
-COVER_ON_STANDOFFS = True      # cover screwed into the tops of the board-clamp hex standoffs (in counterbored bosses): no screws through the plate
+COVER_ON_STANDOFFS = True      # (name kept) cover clamps the board at H5-H7 with screws into the board holes' own tapped plate holes, held at C1-C4 elsewhere: no separate cover screw pattern
 
 
 def cover_screws(w, h):
