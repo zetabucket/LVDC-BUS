@@ -132,14 +132,11 @@ def add_hardware(a, screws, cover_screws, z_plate):
             # through the board into the tapped plate, 5.4 mm of thread, short of the heatsink face
             shcs(bt, 8, "board")
             continue
-        # M3 male-female hex standoff, 5.5 AF x 5 mm body, 6 mm male thread: the male end goes
-        # through the board and shim into the tapped plate and the hex clamps the board
-        hx = (cq.Workplane().polygon(6, C.STANDOFF_AF / math.cos(math.radians(30))).extrude(C.STANDOFF_L)
-              .faces(">Z").workplane().hole(2.5, C.STANDOFF_L - 0.5).translate((x, y, bt)))
-        male = cq.Workplane().circle(1.5).extrude(6.0).translate((x, y, bt - 6.0))
-        a.add(hx.union(male), name=f"standoff_hex_MF_M3x5_{ref}", color=steel)
-        # cover: DIN 433 washer on the boss floor, then an M3 x 6 socket-head cap screw into the standoff
-        shcs(bt + C.BOSS_FLOOR_Z + C.BOSS_FLOOR_T, C.SCREW_L, "cover", C.CB_WASHER_OD, "DIN433")
+        # SPIROL CL6000 M3 x 8 aluminium compression limiter in the cover boss, standing on the
+        # board; DIN 433 washer on its top and an M3 x 16 screw through board and shim into the plate
+        lim = cq.Workplane().circle(C.LIMITER_OD / 2).circle(C.LIMITER_ID / 2).extrude(C.LIMITER_L).translate((x, y, bt))
+        a.add(lim, name=f"compression_limiter_CL6000_M3x8_{ref}", color=cq.Color(0.75, 0.77, 0.80))
+        shcs(bt + C.LIMITER_L, C.SCREW_L, "clamp", C.CB_WASHER_OD, "DIN433")
     for ref, x, y in cover_screws:
         # cover corner joint: DIN 433 washer on the boss floor (which stands on the plate), M3 x 8
         # socket-head screw down into the tapped plate
